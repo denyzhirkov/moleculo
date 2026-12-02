@@ -1,5 +1,76 @@
 # Changelog
 
+## 2.21.0 — 2026-12-02
+
+No search answer moved and nothing needs rebuilding: this release is the
+search page alone. ⚠ **Operators of large collections: read *What it costs*
+below** — the count starts searches on the server as someone draws.
+
+### A live hit count beside the drawing
+
+**While our own editor (`moleculo`, beta) is open, the line under the drawing
+shows how many hits the drawing finds**, on its right. It is asked a moment
+after the query the drawing writes last changed — about 0.4 s — and again when
+the search type, the collections or the locks change. It is the page's own
+search for what the drawing writes, with those settings, asking for no rows.
+**Substructure and SMARTS are counted; Similarity and Formula are not** — a
+similarity's count is the whole collection, and a formula search would read
+the drawing's SMILES as a formula and answer 0 for every drawing.
+
+It is never a bare number, and each state says which it is:
+
+- ***N* so far · counting** — the search is still converging. A first answer
+  is a floor, not a total: it is asked again every 0.7 s until the server says
+  it has settled, as the results table already does.
+- ***N* hits** — settled.
+- **at least *N*** — the search stopped before every candidate was checked;
+  the server's warning follows it and is in the tooltip.
+- **0 hits** — with the server's explanation beside it when it gives one.
+- **the server's reason**, in red and with no number — the server refused the
+  query as written (its 400, with its own answer: the type turned back to
+  Substructure over a drawing that writes SMARTS, say). Red is kept for this
+  alone.
+- **server busy (503)**, the server's message with its status (a 404 for a
+  collection that has gone, say), or **no answer (*status*)** when the body is
+  not the server's — a proxy in front of it — and **no answer** when the
+  server could not be reached at all. No number, not in red: none of these
+  says anything about the drawing. Not asked again until the query or a
+  setting changes.
+- **no collection selected.**
+- **nothing** for an empty drawing, for an invalid one — a count beside a
+  drawing that writes nothing would be the last drawing's — for Similarity
+  and Formula, and while the query field says something other than the
+  drawing: typed into by hand, the field is what Search would ask, so the
+  drawing's count leaves at once, and comes back when the field is read into
+  the editor (*read the field*) or the drawing is edited.
+
+An answer for a drawing that has since changed is dropped, so a count never
+belongs to anything but what is drawn. Moving an atom changes nothing the
+count depends on, so the count stays and nothing is asked. The count is a
+polite live region that does not take focus, and its space is reserved, so the
+drawing does not move as it changes.
+
+**What it costs.** The page limits what it *asks*: one request in flight, sent
+once the query has rested for 0.4 s, and nothing while the editor is closed,
+when another editor is shown, or after the query is submitted. ⚠ **The server
+does not stop what it was asked.** A count is an ordinary search: the request
+holds an admission slot only until its first answer, the scan then goes on in
+the background on as many threads as the machine has, and nothing cancels it.
+A superseded count's request is aborted in the browser, but **its scan keeps
+running until it finishes or reaches the search deadline (`--max-seconds`;
+with `--no-search-limit`, until it finishes)**. So on a collection where a
+search takes seconds, drawing a structure atom by atom starts one scan per
+pause, and those scans overlap. A count that settles is not wasted: when the
+field holds what the drawing wrote, pressing Search asks the same query, text
+for text, and the server hands back the search the count already ran, for as
+long as it is among the 64 searches it remembers.
+
+⚠ **Only our editor has it**; JSME, which still opens first, and Ketcher do
+not. The editor asks for the count through a function the page hands it and
+knows nothing of the server, so the editor packaged on its own later can keep
+it. Checked end to end on world-drugs: benzene drawn in the editor reads
+*1 973 hits*, as the search does.
+
 ## 2.20.0 — 2026-12-02
 
 No search answer moved and nothing needs rebuilding. ⚠ **`index build

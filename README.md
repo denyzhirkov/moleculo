@@ -61,8 +61,8 @@ it.
 
 ## Install
 
-**This README describes 2.20.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v2.20.0):
+**This README describes 2.21.0.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v2.21.0):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -90,7 +90,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-2.20.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-2.21.0-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -105,8 +105,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-2.20.0-<platform>.tar.gz
-cd moleculo-2.20.0-<platform>
+tar xzf moleculo-2.21.0-<platform>.tar.gz
+cd moleculo-2.21.0-<platform>
 ./moleculo --version
 ```
 
@@ -845,9 +845,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=2.20.0
-ARG SHA256_AMD64=cb9bf1da772b7203b190bf492c4b778781d1b36f8c379c396685221aebd8cd2d
-ARG SHA256_ARM64=79cec22f350bfd8076a4f8a962c949e26c5fad6e1ef6d890cde755b4b4f166c8
+ARG VERSION=2.21.0
+ARG SHA256_AMD64=e5412667dab452a5fc6dd0d1c144cd9a7cfb0b33b22ded45b20cf5d20084799f
+ARG SHA256_ARM64=d50b4a4c7091f11198b3d1b6bad2025d95333fa078f3320cda9f743c0d9ec45a
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -882,10 +882,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:2.20.0 .
+docker build -t moleculo:2.21.0 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:2.20.0
+  moleculo:2.21.0
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -894,8 +894,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 2.20.0: the build
-printed `moleculo-2.20.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 2.21.0: the build
+printed `moleculo-2.21.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 008-molecule index mounted and `--network none`, read *healthy* within
 6 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -1822,7 +1822,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:2.20.0         # built from the Dockerfile above, in your registry
+    image: moleculo:2.21.0         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }
@@ -2044,6 +2044,30 @@ left out. **From 2.17.0 it holds a drawing of 160 atoms**, where it held 80
 long flexible molecule read from SMILES — a peptide of a hundred atoms — is
 correct and crowded: bonds cross. JSME is still what opens first.
 
+**From 2.21.0 our editor shows a live hit count beside the drawing**, at the
+right of the line under it. It is the page's own search for what the drawing
+writes, against the collections, type and locks selected, asked with no rows
+a moment after the query or a setting last changed, and only for Substructure
+and SMARTS. It is never a bare number: *N so far · counting* while the search
+is still converging (a first answer is a floor, and it is asked again until it
+settles), *N hits* once it has, *at least N* with the server's warning when not
+every candidate could be checked, *0 hits* with the server's explanation when
+it gives one, the server's reason when it refuses the query (in red — the only
+state that is), *server busy*, the server's message or *no answer* with the
+status when the server or a proxy did not answer the search, and *no
+collection selected*. It shows nothing for an invalid drawing, for Similarity
+and Formula, and while the query field has been typed into and says something
+other than the drawing. ⚠ Only our editor has it; JSME and Ketcher do not.
+
+⚠ **For operators of large collections: every pause in drawing is a search.**
+The page sends one count at a time and none while the editor is closed, but
+the server does not cancel a count that was superseded: its scan runs on in
+the background until it finishes or reaches `--max-seconds` (with
+`--no-search-limit`, until it finishes), on as many threads as the machine
+has. On a collection where one search takes seconds, someone drawing atom by
+atom starts one scan per pause and they overlap. `--max-seconds` is what bounds
+it.
+
 **A third editor, if you bring one.** Start the server with
 `--ketcher-dir <directory>` pointing at an unpacked
 [Ketcher](https://github.com/epam/ketcher) standalone release and the drawing
@@ -2188,9 +2212,9 @@ rather than assumed:
 
 | | Arthor demo (4.2.4) | moleculo 1.x, index format 3 |
 |---|---|---|
-| similarity, resident database | 3 300 M molecules/s at 1.647 B, 256-bit | 88 M/s default, **553 M/s** with `--fp-codec none` — 1.1.0, ten threads, 512-bit, 2.9 M, a noisy median (see above) |
+| similarity, resident database | 3 300 M molecules/s at 1.647 B, 256-bit (re-asked 2026-12-02: 3 192–3 287 M/s warm; 47 M/s on first touch) | 88 M/s default, **553 M/s** with `--fp-codec none` — 1.1.0, ten threads, 512-bit, 2.9 M, a noisy median (see above). ⚠ On 2.20.0, format 4, 2026-12-02, an arm64 laptop in use: 56–67 M/s default and 251–325 M/s with `--fp-codec none` — an indication, not a comparison with the 1.1.0 figures, which were taken on another day's load |
 | largest database served | 15.18 B molecules | 124.4 M verified end to end |
-| substructure hit count | capped at 20 000 | exhaustive, or an honest floor |
+| substructure hit count | capped at 20 000 per index part — 80 000 on the four-part 15.18 B database (2026-12-02) | exhaustive, or an honest floor |
 | index size | not published | **92.5 bytes per molecule** — 124 427 347 molecules in 16 shards, 11.5 GB, built by 0.17.0 (⚠ this row read 84.3 for three releases, a figure no other document carried; the 0.16.0 screen costs +7.1% and the rest is the corpus) |
 
 ⚠ **That column has not been measured on 2.0.** Every figure in it was taken
@@ -2212,7 +2236,7 @@ this build has spent its effort:
 
 | when | Arthor demo | this build |
 |---|---|---|
-| a substructure count runs past 20 000 | caps and reports `hasMore: false` | converges, however long it takes |
+| a substructure count runs past 20 000 per index part | caps and reports `hasMore: false` | converges, however long it takes |
 | a limit cut the search short | no signal in the response | says so in `warning`, **and** gives the number in `verified` |
 | a molecule is too branched to decide | counted as a non-match | counted apart, in `undecided` — and it now reaches `identity` and the tautomer count too, not just search |
 | you negate a search whose count is a floor | answers | **refused** — the complement of a floor contains matching rows permanently |
@@ -2247,7 +2271,7 @@ build 2.69x — and building shards at once goes past that: **8.17x on eight**,
 which put 50 M molecules at 26 minutes 44 on that format.
 
 **Where it is ahead: the count is real.** An Arthor substructure search stops at
-20 000 hits. This one either returns the true count or says, in the response,
+20 000 hits per index part. This one either returns the true count or says, in the response,
 that what it returned is a floor and why. Nothing is truncated and presented as
 final. Hit sets themselves agree where they can be compared — benzene on the
 reference database returns 1973, and 1453 with ring systems locked, which are
