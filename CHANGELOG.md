@@ -1,5 +1,82 @@
 # Changelog
 
+## 2.20.0 — 2026-12-02
+
+No search answer moved and nothing needs rebuilding. ⚠ **`index build
+--shards` behaves differently when a shard fails and when it is run again** —
+read the first three points below if a script drives it.
+
+### Building a database of shards
+
+**`index build --shards N` no longer touches the destination until the whole
+database is built.** It built in place. Measured on 2.19.0: a new database
+was a directory of shards with no `database.json` for the length of the
+build, which a server starting or reloading skipped with a warning each
+time; and a `--replace` rebuild swapped the live database's shards out one at
+a time, so it served incomplete — each replaced shard named as unavailable —
+until the last one sealed, and a rebuild that stopped half-way had already
+destroyed the old shards. It now builds in `<name>.building` and publishes
+with one rename once every shard has sealed; with `--replace` the old
+database is whole and served until that moment.
+
+- **A shard that fails publishes nothing.** The destination is untouched —
+  including a complete database `--replace` would have swapped out — and the
+  shards that sealed are kept in the staging; `--resume` builds only the rest.
+  It used to publish the database without the failed shard, and its manifest
+  listed only what sealed, so it opened as if complete.
+- **A staging is never removed unasked.** One found without `--resume` is
+  refused, naming it; `--resume` refuses one planned for another `--shards` or
+  `--generation`, one with no build plan at all, and a single build's
+  staging, which shares the name. For a staging with no plan that holds only
+  shard directories, both refusals name the way on: move it back to
+  `<name>` and `--resume`, which checks its shards before continuing it. A staging keeps its plan until it has been
+  published, and every staging `--resume` continues is checked against the
+  input — a complete one too — so a staging of another input is never
+  published.
+- **`--resume` with no staging still repairs a published database in place**,
+  as before: missing shards built, the manifest rewritten.
+- **A destination that is neither a database nor empty is refused, even with
+  `--replace`, before anything is built.** So is one that is a file or a
+  symbolic link.
+- **A `--replace` stopped between its two renames is refused by the next
+  build**, which describes each directory and gives the command to finish or
+  undo it, and moves nothing. So is a leftover `<name>.old.building`.
+- A relative destination such as `zinc20.idx` publishes; it used to fail after
+  publishing.
+- **A build destination whose name ends in `.building` is refused**, with or
+  without `--shards`: it is the name every staging takes, and a server never
+  shows a database by it.
+- **`index append` and `index migrate` no longer remove or move a database,
+  a shard or a sharded build kept under their own working names.** A
+  database named `X.appending`, `X.old`, `X.migrating`, `X.migrated` or
+  `X.v3` stages where an append or migrate of `X` works, and `X.appending`
+  and `X.replaced` are also where an older binary left an append's work. They
+  now refuse, naming the directory, and remove only what is none of these —
+  or, at an append's staging name, its own leftover, proved by the shard it
+  hard-linked. An append used to remove a complete database named
+  `X.appending` and exit 0, and `migrate` could put a sharded build in
+  `X`'s place.
+- **`--replace` over a database of the same or a higher generation is
+  refused before anything is built**, and leaves nothing behind. It used to
+  build every shard, refuse each one at the end, leave `shard-NNNN.building`
+  directories inside the live database and report that it "will serve
+  degraded", which it did not: it was untouched.
+- **The checks a rerun gets — another generation, another division of the
+  input, a shard outside the asked range, a directory that is not a shard —
+  are made in the directory the build works in**: the staging a `--resume`
+  continues, or the published database it repairs in place.
+- **A `--shards` build that 2.19.0 or earlier left unfinished — killed before
+  it wrote `database.json`, so the directory holds only `shard-NNNN`
+  directories — is continued by rerunning the same command with `--resume`.**
+  Its sealed shards are checked where they stand against the input,
+  `--shards` and `--generation` given; only then is the directory moved to
+  `<name>.building`, only the missing shards are built, and the database is
+  published when complete. If the check refuses, nothing is moved — rerun with
+  the input and numbers the build was started with. Without `--resume` such a
+  directory is refused, naming the flag; one that holds anything besides
+  shard directories, or databases that only carry shard names, is refused as
+  before and not moved.
+
 ## 2.19.0 — 2026-11-21
 
 No search answer moved and nothing needs rebuilding.
@@ -2522,7 +2599,8 @@ stops opening, and the only sign is `every shard is missing or unreadable`.
 Reproduced on the released 0.9.0 binary. The manifest is now read from the disk:
 it describes the database, not the build that just failed. **If a database of
 yours has stopped opening this way, the data is intact** — re-run the build with
-`--resume` and it will repair the manifest without rebuilding anything.
+`--resume` (the same command, `--shards` and `--generation` included) and it
+will repair the manifest without rebuilding anything.
 
 **An interrupted build can be continued**
 

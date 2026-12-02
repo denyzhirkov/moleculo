@@ -61,8 +61,8 @@ it.
 
 ## Install
 
-**This README describes 2.19.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v2.19.0):
+**This README describes 2.20.0.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v2.20.0):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -90,7 +90,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-2.19.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-2.20.0-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -105,8 +105,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-2.19.0-<platform>.tar.gz
-cd moleculo-2.19.0-<platform>
+tar xzf moleculo-2.20.0-<platform>.tar.gz
+cd moleculo-2.20.0-<platform>
 ./moleculo --version
 ```
 
@@ -271,8 +271,8 @@ count](#choosing-the-shard-count-and-why-eight-is-not-always-the-answer).
 | `--bits N` | similarity fingerprint width: any positive multiple of 64, 512 by default. Narrower costs recall, wider costs disk. Fixed at build time — it is a property of the index, not of a query. |
 | `--codec none\|zstd` | compress the record store, which holds your input lines. Default `zstd`. The molecule store is always LZ4: index format 4 fixes it. |
 | `--fp-codec` | the same, for the fingerprint column. ⚠ `--fp-codec none` is **6.6x the similarity throughput for about 26% more index** — measured, see below. |
-| `--replace` | swap out a shard that is already there. Requires a higher `--generation`. |
-| `--resume` | continue an interrupted sharded build: a shard already sealed at the asked generation is kept, the missing ones are built, and `database.json` is rewritten from what is sealed; a database already complete is a success that builds nothing. It does not bypass the rerun check below. ⚠ Only correct if the input file has not changed — a shard records how many molecules it holds, not which bytes it came from |
+| `--replace` | swap out a shard, or a database of shards, that is already there. Requires a higher `--generation`. A destination that is neither a database nor empty is refused with or without it, before anything is built. |
+| `--resume` | continue an interrupted or failed sharded build in its staging, `<name>.building`: a shard already sealed is skipped rather than rebuilt. A staging found without `--resume` is refused, never removed; one planned for another `--shards` or `--generation`, or a single build's staging, is refused by `--resume` too. With no staging, `--resume` over a published database of shards at the same generation repairs it in place — missing shards built, its manifest rewritten — and a server may see that part-way; a database already complete is a success that builds nothing; a `database.json` that no longer parses (empty or truncated, after a full disk) is repaired the same way when every shard present is sealed at that generation, while one of a version this binary does not know is refused. A staging is resumed only with its build plan, which it keeps until it is published; one without is refused, complete or not — and when it holds only shard directories, the refusal names the way on: move it back to `<name>` and `--resume` adopts it. A destination holding only `shard-NNNN` directories, at least one sealed, and no `database.json` — a `--shards` build of 2.19.0 or earlier killed in place — is held to the check below where it stands by `--resume`, then moved to `<name>.building` and continued there; if the check refuses, nothing is moved. Without `--resume` it is refused, naming the flag. It does not bypass the rerun check below, in the staging or in the database it repairs. ⚠ Only correct if the input file has not changed — a shard records how many molecules it holds, not which bytes it came from |
 | `--generation N` | index generation. Row identifiers are stable within one generation and only within one. |
 | `--shard N` | the id of the shard this build writes, the high half of every row id in it. Default 0. Refused beside `--shards` of more than 1, which assigns the ids itself, and refused at 2³¹ or more. |
 | `--notify URL` | call a running server's reload endpoint once the shard is published. |
@@ -290,10 +290,13 @@ the old shards do not match. Asking for exactly the layout that is already
 there says so and builds nothing either. `--replace` is the way out of either
 mismatch, and it still needs a higher `--generation`.
 
-A build that did not finish — killed partway, or a shard directory lost — is
-refused the same way without `--resume`, naming the shards that are not built
-and the flag; with `--resume` the sealed shards are kept and the rest built.
-`--resume` goes *through* that check, not around it: a shard sealed at another
+A build that did not finish — killed partway, or a shard that failed — leaves
+its staging, `<name>.building`, and the next build is refused without
+`--resume`, naming it; a published database with a shard directory lost is
+refused the same way, naming the shards that are not built and the flag. With
+`--resume` the sealed shards are kept and the rest built — in the staging, or in
+place for a published database. `--resume` goes *through* that check, in
+whichever of the two it builds in, not around it: a shard sealed at another
 generation, a directory that is not a shard, a shard sealed outside the asked
 range (on disk or in `database.json`), or a shard that was built from a
 different division of the input — a different `--shards`, wider or narrower —
@@ -474,7 +477,12 @@ than the dataset can build it.
 
 A build writes into `<name>.building` and renames it into place when the shard
 is sealed, so a running server never sees a half-built index, and a build that
-dies leaves nothing behind but the staging directory.
+dies leaves nothing behind but the staging directory. `--shards` stages the
+whole database the same way and publishes it only once every shard has sealed:
+a shard that fails publishes nothing — a database `--replace` would have
+swapped out stays in place — and the shards that sealed are kept in the staging
+for `--resume`. Since every staging is named that way, a
+destination whose own name ends in `.building` is refused.
 
 ---
 
@@ -808,9 +816,16 @@ answers "what should I have typed" and is noise against "your disk is full".
 That cleanup runs when a build *fails*; a process stopped by a signal does not
 get to run it. So `Ctrl-C` on a long build leaves a `<name>.building` directory
 holding whatever it had written — gigabytes, at the scales where killing a build
-is tempting. Nothing is lost and nothing needs deleting by hand: **the next build
-to the same destination removes it**, so a retry reclaims the space. Measured,
-because "it cleans up" and "it cleans up when killed" are different claims.
+is tempting. Nothing is lost and nothing needs deleting by hand: **the next
+single-shard build to the same destination removes it**, so a retry reclaims
+the space. Measured, because "it cleans up" and "it cleans up when killed" are
+different claims. ⚠ **A `--shards` build's staging is kept instead**, because it
+holds every shard that sealed: the next build to that destination — single or
+`--shards` — refuses until it is given `--shards N --resume`, which continues
+it, or the staging is removed by hand. A single build tells the two apart by
+content: a build plan, a `database.json` or a `shard-NNNN` entry under the
+`.building` name is a sharded build's, and only a staging holding none of them
+is its own to remove.
 
 **Size the disk for the finished index** while a build runs, plus the shard it
 replaces if you pass `--replace`: a build writes nothing temporary, and the
@@ -830,9 +845,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=2.19.0
-ARG SHA256_AMD64=71f315b2e10b49aa8eb94d3f0dbf9af1b36f134b92ae06a3b5bc36f4dfc83b88
-ARG SHA256_ARM64=bae9f14ca8f9c0df41cc311c0ab0ce8f2cbb9d56ea308f4bcc2847673855ad50
+ARG VERSION=2.20.0
+ARG SHA256_AMD64=cb9bf1da772b7203b190bf492c4b778781d1b36f8c379c396685221aebd8cd2d
+ARG SHA256_ARM64=79cec22f350bfd8076a4f8a962c949e26c5fad6e1ef6d890cde755b4b4f166c8
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -867,10 +882,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:2.19.0 .
+docker build -t moleculo:2.20.0 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:2.19.0
+  moleculo:2.20.0
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -879,8 +894,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 2.19.0: the build
-printed `moleculo-2.19.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 2.20.0: the build
+printed `moleculo-2.20.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 008-molecule index mounted and `--network none`, read *healthy* within
 6 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -1528,7 +1543,14 @@ does not open — makes it **refuse, name what each directory holds, and move
 nothing**; you decide which copy is the database and `mv` it to `mydb`. An
 append whose result does not open complete puts the original shard back and
 fails, keeping the new layout at `mydb.appending.building` for inspection; the
-next append discards it and builds again. Converting a single shard needs file
+next append discards it and builds again — unless what sits under either name
+is not provably its own: a sharded build of a database called
+`mydb.appending` or `mydb.old`, or any other shard directories not hard-linked
+from `mydb`; then the append refuses, naming it, and removes nothing. The same
+holds for `mydb.appending` and `mydb.replaced`, where an older binary left an
+append's work: a database, a shard or a sharded build there is refused, never
+removed (`index migrate` does the same for `mydb.migrating`, `mydb.migrated`
+and `mydb.v3`). Converting a single shard needs file
 identity (device and inode) to prove the swap, so on a platform without it the
 append refuses before touching anything: rebuild with `--shards` instead.
 
@@ -1800,7 +1822,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:2.19.0         # built from the Dockerfile above, in your registry
+    image: moleculo:2.20.0         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }
