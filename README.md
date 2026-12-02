@@ -61,8 +61,8 @@ it.
 
 ## Install
 
-**This README describes 2.21.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v2.21.0):
+**This README describes 2.22.0.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v2.22.0):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -90,7 +90,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-2.21.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-2.22.0-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -105,8 +105,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-2.21.0-<platform>.tar.gz
-cd moleculo-2.21.0-<platform>
+tar xzf moleculo-2.22.0-<platform>.tar.gz
+cd moleculo-2.22.0-<platform>
 ./moleculo --version
 ```
 
@@ -640,6 +640,7 @@ other way round.
 | `--max-candidates` | `MOLECULO_MAX_CANDIDATES` |
 | `--max-concurrent-searches` | `MOLECULO_MAX_CONCURRENT_SEARCHES` |
 | `--max-queued-searches` | `MOLECULO_MAX_QUEUED_SEARCHES` |
+| `--abandon-after-seconds` | `MOLECULO_ABANDON_AFTER_SECONDS` |
 | `--max-upload-bytes` | `MOLECULO_MAX_UPLOAD_BYTES` |
 | `--enable-reload` | `MOLECULO_ENABLE_RELOAD=1` |
 | `--enable-index-control` | `MOLECULO_ENABLE_INDEX_CONTROL=1` |
@@ -845,9 +846,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=2.21.0
-ARG SHA256_AMD64=e5412667dab452a5fc6dd0d1c144cd9a7cfb0b33b22ded45b20cf5d20084799f
-ARG SHA256_ARM64=d50b4a4c7091f11198b3d1b6bad2025d95333fa078f3320cda9f743c0d9ec45a
+ARG VERSION=2.22.0
+ARG SHA256_AMD64=78f878f685e6fcd7ee2eadf520f8c024f3aaf1b0fa3ea74512d3e2d8dea94ac1
+ARG SHA256_ARM64=e03d2245c54e588282c5d2c89c3fd10f9dbf9822c494831df0041da1bdc8341c
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -882,10 +883,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:2.21.0 .
+docker build -t moleculo:2.22.0 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:2.21.0
+  moleculo:2.22.0
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -894,8 +895,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 2.21.0: the build
-printed `moleculo-2.21.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 2.22.0: the build
+printed `moleculo-2.22.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 008-molecule index mounted and `--network none`, read *healthy* within
 6 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -949,7 +950,28 @@ as final. Nothing is silently truncated and called complete.
 | `--max-candidates N` | molecules per search. `0` removes it. Time is the bound that protects a server; a molecule count bounds work whose duration depends on the corpus. |
 | `--max-concurrent-searches N` | searches running at once. Default one per core, since a scan already claims every core. |
 | `--max-queued-searches N` | arrivals that may wait for a slot. Default matches the pool. |
+| `--abandon-after-seconds N` | stops a search nobody has asked for in this long. Default 5; `0` never stops one. Not a bound on a search, so `--no-search-limit` leaves it alone. |
 | `--no-search-limit` | removes all of them. For offline work, not for a server anyone else can reach. |
+
+**A search nobody is polling stops** (from 2.22.0). A substructure, SMARTS or
+formula search answers at once with what it has and goes on counting while the
+client polls — every poll is the same request again. A client that goes away
+used to leave that scan running to its end or to `--max-seconds`. Now a search
+nobody has asked for in `--abandon-after-seconds` (5 by default — our page
+polls every 0.7 s) stops, and its partial count is discarded: **the next
+request for it starts the search again from nothing, and is never handed the
+abandoned count as if it were an answer.** ⚠ **What that costs a client that
+polls slower than the interval** on a search that takes longer than it: the
+search restarts under it, so `recordsFiltered` can come back *lower* than the
+poll before — it is still a floor with `hasMore: true`, never a total — and a
+page read during the first run may differ from the same page later. Each
+restart is three times as patient as the last (5 s, 15 s, 45 s…), so such a
+client converges after a restart or two rather than never; poll at least every
+few seconds, or raise the option, to avoid restarts altogether. A poll that is
+itself waiting for a free slot counts as asking from the moment it arrives; if
+it waits longer than the interval while its search is still running, it finds
+the search restarted. Similarity is
+not affected: it answers in one request.
 
 **Searches queue rather than being refused for arriving together.** Past the
 pool, a search waits for a slot for at most `--max-seconds`; one still waiting
@@ -1822,7 +1844,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:2.21.0         # built from the Dockerfile above, in your registry
+    image: moleculo:2.22.0         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }
@@ -2060,13 +2082,15 @@ and Formula, and while the query field has been typed into and says something
 other than the drawing. ⚠ Only our editor has it; JSME and Ketcher do not.
 
 ⚠ **For operators of large collections: every pause in drawing is a search.**
-The page sends one count at a time and none while the editor is closed, but
-the server does not cancel a count that was superseded: its scan runs on in
-the background until it finishes or reaches `--max-seconds` (with
-`--no-search-limit`, until it finishes), on as many threads as the machine
-has. On a collection where one search takes seconds, someone drawing atom by
-atom starts one scan per pause and they overlap. `--max-seconds` is what bounds
-it.
+The page sends one count at a time and none while the editor is closed. A
+count that was superseded is no longer polled, and **from 2.22.0 the server
+stops a search nobody has asked for in `--abandon-after-seconds`** (5 by
+default) — before that its scan ran on to the end or to `--max-seconds`. So on
+a collection where one search takes longer than that, someone drawing atom by
+atom still starts one scan per pause, and each now runs for about five seconds
+after it was superseded rather than for the whole search; they can still
+overlap. Lower the option to shorten that, at the price described under
+*Limits* for clients that poll slowly.
 
 **A third editor, if you bring one.** Start the server with
 `--ketcher-dir <directory>` pointing at an unpacked

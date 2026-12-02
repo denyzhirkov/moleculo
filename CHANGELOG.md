@@ -1,5 +1,82 @@
 # Changelog
 
+## 2.22.0 — 2026-12-03
+
+No search answer moved and nothing needs rebuilding. ⚠ **One behaviour of
+polling changed — read *What a slow poller sees* below if a client of yours
+polls a running search less often than every five seconds.**
+
+### A search nobody is polling stops
+
+A substructure, SMARTS or formula search answers at once with what it has
+found and goes on counting in the background while the client polls. Until
+now nothing stopped that scan when the client went away: a closed tab, a
+script that gave up, or — since 2.21.0 — our editor's live hit count, which
+supersedes its own request every time the drawing changes. Each such search
+ran on every core to its end or to `--max-seconds`.
+
+**Measured on 2.21.0, on 8 476 763 molecules**: eight counts asked once each
+and never polled — the drawing of benzene, atom by atom — kept the server at
+up to 56 threads and about nine cores for four seconds after the last of them,
+and an ordinary search run beside them took 3.75 s where alone it took 1.59 s.
+All eight scans ran to the end for nobody.
+
+**`--abandon-after-seconds N`** (`MOLECULO_ABANDON_AFTER_SECONDS`; default
+**5**, `0` never) stops a search nobody has asked for in that long. Five
+seconds is seven polls of our page, which asks every 0.7 s. The same
+measurement on this version, with the option at 1 because a search on that
+collection takes a few seconds, against the option off: the server peaked at
+23 threads against 56, was idle two seconds after the last count against
+four, and the search beside them took 2.27 s against 3.76 s (alone: 2.29 s
+and 2.27 s). ⚠ The laptop was building an index beside both readings, so the
+pair is comparable with itself and not with the 2.21.0 figures above.
+
+**And at the default, on the whole of PubChem — 124 427 346 molecules, 16
+shards**, this version's published binary, the same eight unpolled counts and
+one polled search beside them (pyridine; alone it takes 25.9 s and 25.7 s
+there, under the 30-second limit):
+
+| | `--abandon-after-seconds 0` | default (5) |
+|---|---|---|
+| the search beside them | **stopped at the 30 s limit: 4 621 658 hits, a floor, after 37 316 696 molecules** | **complete: 20 030 913 hits in 27.9 s** |
+| server threads | 81 to 111 for 25 s | 78 at the start, 23 — the one polled search — five seconds later |
+| the three counts asked again afterwards | each a count cut at the 30 s limit, a floor | each started afresh: `hasMore: true` and a new floor |
+
+What is stopped is discarded, not kept as an answer: **the next request for
+that search starts it again, and is never shown the abandoned count** — not
+as a total, not with a warning, and a negated search is not refused over it.
+
+### What a slow poller sees
+
+⚠ A client that polls a running search **less often than the interval**, on a
+search that takes **longer than the interval**, finds it restarted:
+`recordsFiltered` can be lower than on the poll before (still with
+`hasMore: true` — a floor, as always), and a page read during the first run
+may hold different rows from the same page later. On 2.21.0 that client's
+search simply ran on. **Each restart is three times as patient as the one
+before** — 5 s, 15 s, 45 s — so such a client converges after a restart or
+two; a search re-asked and then left still stops. To avoid restarts, poll at
+least every few seconds or raise the option; `0` restores the old behaviour
+whole, old cost included.
+
+A poll counts as asking from the moment its request arrives, even while it
+waits for a free search slot. If it waits *longer than the interval* while its
+search is still running, it finds the search restarted.
+
+### What this does not do
+
+- **A superseded count still runs for the interval.** Someone drawing on a
+  collection where a search takes longer than five seconds still starts one
+  scan per pause, each living about five seconds past its last poll; they can
+  overlap. The server learns that a search is unwanted only from silence.
+- `--no-search-limit` does not turn this off — it bounds no search anyone is
+  polling. Pass `--abandon-after-seconds 0` for that.
+- Similarity is one request with no polling and is unchanged.
+- A coordinator's parts each apply the option themselves; give them the same
+  value.
+- The decision is made between blocks of molecules, like the deadline, so a
+  search stops a moment after the interval, not on it.
+
 ## 2.21.0 — 2026-12-02
 
 No search answer moved and nothing needs rebuilding: this release is the
