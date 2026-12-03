@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.22.2 — 2026-12-03
+
+No answer to a query that was answering moved, and nothing needs rebuilding.
+
+### A molecule the index holds can be asked as a query again
+
+A `Substructure` query written as SMILES was refused with `400 Invalid SMILES`
+— "cannot kekulize the aromatic system" — for a small family of molecules that
+the index itself accepts, all rings we read as aromatic: with a nitrogen
+radical (`C1=C[N]C=C1`, the pyrrolyl radical; indolyl, imidazolyl, tetrazolyl
+— 26), with phosphorus (`[P]1[P][P][P][P]1`, `CC1=C[P]C=C1C` — 9), or an
+`[nH+]`/`[n+]` cation with no radical (`C1=CC=C2C(=C1)C(=C[NH+]2)…` — 8).
+**43 of the first ten million PubChem rows.** Asked of 2.22.1 against an index holding exactly those 43,
+every one is refused; asked of 2.22.2, every one answers and finds itself.
+
+The cause was a step added in 2.2.0, when hydrogen counts began to include
+hydrogens written as atoms: to decide which atoms of the query that applies
+to, the server writes the query out and reads it back, and for these molecules
+our own writer produces a string our own reader refuses. That refusal was
+passed on to you. Now such a query is matched as it was before 2.2.0 — every
+atom keeps the hydrogen count it wrote — and is not refused. The refusal was
+seen on 2.22.1; that it began with 2.2.0 is read from the change, not from
+running the versions between.
+
+**What such a query finds.** More than the radical: `C1=C[N]C=C1` asks for the
+ring and nothing about the nitrogen's hydrogen or its unpaired electron, so on
+a small test collection it finds pyrrole, N-methylpyrrole, indole and carbazole
+beside itself — 23 rows where RDKit, reading the query as a molecule, finds 4.
+That is how these queries answered before 2.2.0, and it is our standing
+difference from RDKit on radicals, not something this release chose.
+
+**What is still open.** The string our writer produces for these molecules is
+still one our reader refuses; only search no longer depends on it. And if such
+a query also writes a `[2H]` beside an atom with its own hydrogen count, that
+hydrogen is not added to the count, as it would be for any other query.
+
 ## 2.22.1 — 2026-12-03
 
 No search answer moved and nothing needs rebuilding. A fix to what a server
