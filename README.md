@@ -61,8 +61,8 @@ it.
 
 ## Install
 
-**This README describes 2.23.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v2.23.0):
+**This README describes 2.23.1.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v2.23.1):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -90,7 +90,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-2.23.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-2.23.1-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -105,8 +105,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-2.23.0-<platform>.tar.gz
-cd moleculo-2.23.0-<platform>
+tar xzf moleculo-2.23.1-<platform>.tar.gz
+cd moleculo-2.23.1-<platform>
 ./moleculo --version
 ```
 
@@ -846,9 +846,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=2.23.0
-ARG SHA256_AMD64=829e8d4e4b58ebb803058455c82178c8edb77d9d26862da3ceb2a5db2cb9a1bf
-ARG SHA256_ARM64=ff507897d39d354478a06e8cb99d1b99935f11422e70f3aee8198778d0f92a3d
+ARG VERSION=2.23.1
+ARG SHA256_AMD64=d99e0dd62fb766684fa00fe16e906ae90ed29c8ab7b87dec23ec900a9bd0ccf4
+ARG SHA256_ARM64=d7bc4ea82884508a85eb1e3ddcfec39aac85c378e5ed18631bcb6029172b58e4
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -883,10 +883,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:2.23.0 .
+docker build -t moleculo:2.23.1 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:2.23.0
+  moleculo:2.23.1
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -895,8 +895,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 2.23.0: the build
-printed `moleculo-2.23.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 2.23.1: the build
+printed `moleculo-2.23.1-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 004-molecule index mounted and `--network none`, read *healthy* within
 8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -1281,7 +1281,8 @@ Exact molecular formula, hydrogens included, order-independent: `C9H8O4` and
 
 New in 0.6.0, and as far as we can tell nobody else does it: a structural search
 that finds **nothing** comes back with an `explain` object instead of a bare
-zero. A substructure search for `[Pu]` on a 3 004-molecule collection:
+zero. ⚠ From 2.23.1 only once the search has finished: a response with
+`hasMore: true` and a count of zero is *zero so far*, and carries no `explain`. A substructure search for `[Pu]` on a 3 004-molecule collection:
 
 ```json
 "explain": {
@@ -1864,7 +1865,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:2.23.0         # built from the Dockerfile above, in your registry
+    image: moleculo:2.23.1         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }

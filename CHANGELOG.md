@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.23.1 — 2026-12-03
+
+No search answer moved and nothing needs rebuilding.
+
+### `explain` is sent only for a search that has finished
+
+A structural search answers at once with what it has found and goes on
+counting while you poll. A query that finds nothing therefore reads
+`recordsFiltered: 0, hasMore: true` until it is done — and until now each of
+those responses already carried the `explain` object that says why the answer
+is empty. Zero so far is not an empty answer. On 124 427 346 PubChem
+molecules, `[Pu]C(=O)c1ccccc1` read that way for 42 polls under 2.23.0, every
+one with `explain`; under 2.23.1 the same query's unfinished polls carry none
+(47 of 47), and the final response carries it as before.
+
+Our own page already ignored `explain` while `hasMore` was set, so nothing
+changes there. **If a client of yours reads `explain` on the first response of
+a search, it must now poll to `hasMore: false` first** — which it had to do
+anyway to trust the zero.
+
 ## 2.23.0 — 2026-12-03
 
 **Answers moved — read this before upgrading if your `Substructure` queries
