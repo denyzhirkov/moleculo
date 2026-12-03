@@ -61,8 +61,8 @@ it.
 
 ## Install
 
-**This README describes 2.22.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v2.22.0):
+**This README describes 2.22.1.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v2.22.1):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -90,7 +90,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-2.22.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-2.22.1-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -105,8 +105,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-2.22.0-<platform>.tar.gz
-cd moleculo-2.22.0-<platform>
+tar xzf moleculo-2.22.1-<platform>.tar.gz
+cd moleculo-2.22.1-<platform>
 ./moleculo --version
 ```
 
@@ -846,9 +846,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=2.22.0
-ARG SHA256_AMD64=78f878f685e6fcd7ee2eadf520f8c024f3aaf1b0fa3ea74512d3e2d8dea94ac1
-ARG SHA256_ARM64=e03d2245c54e588282c5d2c89c3fd10f9dbf9822c494831df0041da1bdc8341c
+ARG VERSION=2.22.1
+ARG SHA256_AMD64=a175f0f167f7a2a38e74c2ec5a2441e3e53870514f280d0804c767d6fc0f9776
+ARG SHA256_ARM64=04762befec389d1bf5a9a9be50af58fe0cf8f1b23b5dd5e9b2cd1d7e35e2d2da
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -883,10 +883,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:2.22.0 .
+docker build -t moleculo:2.22.1 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:2.22.0
+  moleculo:2.22.1
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -895,11 +895,11 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 2.22.0: the build
-printed `moleculo-2.22.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 2.22.1: the build
+printed `moleculo-2.22.1-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
-3 008-molecule index mounted and `--network none`, read *healthy* within
-6 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
+3 004-molecule index mounted and `--network none`, read *healthy* within
+8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
 2.0.0 with the same Dockerfile and not repeated: with one sum replaced by
 zeros the build stopped at `FAILED`; the image answered `/readyz` with
 `{"databases":1,"degraded":[],"status":"ready"}` and a benzene search with
@@ -947,7 +947,7 @@ as final. Nothing is silently truncated and called complete.
 | option | meaning |
 |---|---|
 | `--max-seconds N` | wall clock per search. `0` removes it. |
-| `--max-candidates N` | molecules per search. `0` removes it. Time is the bound that protects a server; a molecule count bounds work whose duration depends on the corpus. |
+| `--max-candidates N` | molecules per search. `0` removes it. Time is the bound that protects a server; a molecule count bounds work whose duration depends on the corpus. ⚠ Approximate: it is checked between batches, so a search runs somewhat past it, and near it the same search can finish complete on one run and be cut short on the next — the answer says which. |
 | `--max-concurrent-searches N` | searches running at once. Default one per core, since a scan already claims every core. |
 | `--max-queued-searches N` | arrivals that may wait for a slot. Default matches the pool. |
 | `--abandon-after-seconds N` | stops a search nobody has asked for in this long. Default 5; `0` never stops one. Not a bound on a search, so `--no-search-limit` leaves it alone. |
@@ -1198,9 +1198,25 @@ about your client changes. Asking for both at once in opposite directions —
 `qopts=G&geometry=0` — is a `400` rather than a winner.
 
 ⚠ **Without `G`, a query that draws a stereocentre matches both enantiomers**,
-which is what both Arthor and `RDKit` do by default. Asked on a 3 004-molecule
-collection, Arthor answers 212 for a chiral query and 212 for its mirror;
-`RDKit`'s default answers 207 and 207. `G` is how you say you meant the wedge.
+which is what `RDKit` does by default: on a 3 004-molecule collection it answers
+the same for a chiral query and for its mirror (207 and 207 reading the query
+as SMARTS, 234 and 234 reading it as a molecule). `G` is how you say you meant
+the wedge.
+
+⚠ **Arthor does not do the same, and up to 2.22.0 this page said it did.** On
+that collection it *counts* 212 for the query and 212 for its mirror when you
+ask for fewer rows than there are hits, and that count does not test which way
+the centre points — but the rows it hands you do: **108 and 112**. So if you are
+moving from Arthor and your queries draw stereocentres, **without `qopts=G` you
+get both hands where Arthor gave you one.** With it, measured on four queries
+by identifier: in type `SMARTS` the two answers are the same set; ⚠ **in type
+`Substructure` ours is a subset and can be smaller** — `C[C@H](N)C(=O)O` is 116
+rows here and 123 there. The seven are molecules whose centre carries no
+hydrogen: here a hydrogen count written inside brackets that the atom needs
+anyway (a chiral mark, a charge, an isotope, an element outside `B C N O P S F
+Cl Br I`, `[nH]`) is required of the hit, and Arthor does not require it in this
+type. That is a defect on our side and it is open, as is the question of the
+default.
 
 ⚠ **Every substructure search scans: index format 4 has no screening index.**
 A 1.x shard carried a small index of the path features its molecules hold, and
@@ -1844,7 +1860,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:2.22.0         # built from the Dockerfile above, in your registry
+    image: moleculo:2.22.1         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }

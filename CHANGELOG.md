@@ -1,5 +1,50 @@
 # Changelog
 
+## 2.22.1 — 2026-12-03
+
+No search answer moved and nothing needs rebuilding. A fix to what a server
+says about a count when you run it with `--max-candidates`, and a correction to
+what this page's neighbour, the README, said about Arthor.
+
+### A count that examined every molecule is no longer called a floor
+
+Under `--max-candidates N` a search stops once it has examined N molecules, and
+says so: `warning` reads "count truncated … recordsFiltered is a floor" and a
+negated search (`qopts=N`) is refused, because the negation of a partial count
+is wrong. The bound is checked between batches, so a search can run past it —
+and on a small database it could run past it *all the way to the end* and
+still be reported as cut short.
+
+On a 3 004-molecule collection under `--max-candidates 100`, 2.22.0 answered
+benzene with the full 1 973, the warning that this was a floor after
+"verifying 3004 molecules", and a `400` for the negation. 2.22.1 answers 1 973
+with no warning and the negation with 1 031. A formula search had the same
+defect through the same check and is fixed with it.
+
+A search that really was cut short is reported exactly as before: on the same
+collection built as two shards, benzene answers 1 309 after 1 587 molecules,
+with the warning, and its negation is refused.
+
+**What this does not do.** It does not make the bound exact, and under it the
+same search can come back complete on one run and cut short on the next: six
+fresh servers on the one-shard collection gave the complete 1 973 four times
+and 1 536 "after verifying 2048 molecules" twice, depending on how the worker
+threads divided the batches. Each answer says truthfully which it is. If you
+need a search to stop, the time bound is the one to rely on; this one bounds
+work on a large collection and is approximate by construction.
+
+### The README no longer says Arthor ignores a drawn stereocentre
+
+It said that without `qopts=G` we match both enantiomers "which is what both
+Arthor and RDKit do by default", with Arthor answering 212 for a chiral query
+and 212 for its mirror. That was Arthor's *count* when fewer rows are requested
+than there are hits. **The rows it returns are 108 and 112** — it tells the two
+hands apart with no option set. Nothing in our behaviour changed: without `G`
+we still match both. But if you are moving from Arthor and your queries draw
+stereocentres, without `qopts=G` you get both hands where Arthor gave you one.
+The README's section on `G` now says what was measured, including one case
+where `G` returns fewer rows than Arthor does; both differences are open.
+
 ## 2.22.0 — 2026-12-03
 
 No search answer moved and nothing needs rebuilding. ⚠ **One behaviour of
