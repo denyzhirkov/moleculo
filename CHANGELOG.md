@@ -1,5 +1,85 @@
 # Changelog
 
+## 2.23.0 — 2026-12-03
+
+**Answers moved — read this before upgrading if your `Substructure` queries
+write hydrogens in brackets.** Nothing needs rebuilding; the index is not
+involved. Type `SMARTS`, similarity, formula and `/identity` answer as before.
+
+### Answers moved: a hydrogen count in a `Substructure` query is no longer a requirement
+
+A `Substructure` query is a molecule written as SMILES. Until now the hydrogen
+count inside a bracket was required of the hit **whenever the bracket was
+needed for another reason** — a charge, an isotope, a chiral mark, an atom
+map, an element outside `B C N O P S F Cl Br I`, or `[nH]` — and ignored
+where it was not: `[CH3]C` and `CC` answered the same, `[NH3+]C` and `[N+]C`
+did not. A requirement that depends on spelling is not one anybody chose, and
+neither Arthor nor RDKit, matching a molecule query, asks it. From 2.23.0 it is
+not asked.
+
+On a 3 004-molecule collection (World-Drugs), `Substructure`, rows fetched
+whole from each side:
+
+| query | 2.22.2 | 2.23.0 | Arthor | RDKit, as a molecule |
+|---|---:|---:|---:|---:|
+| `c1cc[nH]c1` | 73 | **103** | 103 | 103 |
+| `[nH]1cnc2ccccc12` | 20 | **36** | 36 | 36 |
+| `C[NH+](C)C` | 0 | **103** | 103 | 103 |
+| `C[NH2+]C` | 0 | **109** | 109 | 110 |
+| `[NH4+]` | 0 | **190** | 190 | 211 |
+| `C[SiH3]` | 0 | **4** | 4 | 4 |
+| `[CH3:1]N` | 624 | **2 063** | 2 063 | 2 289 |
+| `[CH3:1]C(=O)O` | 76 | **875** | 875 | 1 023 |
+| `C[C@H](N)C(=O)O` | 175 | **183** | — | 184 |
+| the same under `qopts=G` | 116 | **123** | 123 | — |
+
+On each row where a figure is given for Arthor, ours is now the same set of
+identifiers. Every answer that moved grew, and each new hit is one RDKit also
+finds: over 99 further queries of this kind checked in review, none returned a
+row RDKit does not. (Where RDKit's figure is larger, the difference is the
+older one — it lets an aliphatic query atom match an aromatic one, and we do
+not.) Over the three committed corpora the disagreement with RDKit on
+SMILES queries fell on 12 of 12 populations and no new row appeared.
+
+**What this means for you.**
+
+- A query with `[nH]`, a protonated amine, a labelled atom (`[13CH3]`) or an
+  **atom map** returns more hits than it did: every molecule with that atom,
+  whatever it carries. An atom map now changes nothing, as it should — it is a
+  label.
+- **If you meant the hydrogens, use type `SMARTS`.** `[NH3+]` there is exactly
+  three, as before, and nothing in that type moved: 37 of 37 probe queries
+  answer what 2.22.2 answered.
+- `qopts=G` in type `Substructure` now returns Arthor's rows for a drawn
+  stereocentre however the centre is written. The README said in 2.22.1 that
+  ours could be smaller; it no longer is on the queries measured.
+- The pair this README has used as its example of `G` moved with it:
+  `C[C@H](N)Cc1ccccc1` on the 3 004-molecule collection is 218 without `G`
+  (it was 207) and 108 with it (it was 101; its mirror 112, was 105) — 108 and
+  112 are the rows Arthor returns. On 2 897 806 ChEMBL molecules: 148 343
+  without `G` (was 141 836), 39 975 with it (was 36 902), the mirror 91 789
+  (was 88 687).
+- The sentences in the 2.2.0 and 2.3.0 notes below about a bracket count being
+  a requirement in a SMILES query (`C[NH3+]` "does not find
+  tetramethylammonium") describe those releases and no longer this one.
+
+**What did not change, deliberately.**
+
+- **A radical written as one keeps the count it wrote**: `[CH3]`, `C[CH2]`,
+  `[SiH2]C`. Here the references disagree with each other — Arthor ignores the
+  count (`C[CH2]`: 2 742), RDKit matches a radical to no ordinary atom (0) —
+  and we answer as before (2 524).
+- An atom the valence model cannot show to be closed-shell keeps its count
+  too: a metal, an element below its usual valence, an anion of an element
+  outside the organic subset (`[AlH3-]`).
+- A hydrogen written as an atom — `[2H]C` — is still an atom of the query, and
+  the hit must hold it.
+- ⚠ `[H]C` still finds nothing here, where Arthor finds 2 883 and RDKit 2 992.
+  That is an older, separate question about a plain hydrogen atom in a query,
+  and it is open.
+- Without `qopts=G` a drawn stereocentre still matches both hands, where
+  Arthor's rows hold the one drawn. Also open.
+
 ## 2.22.2 — 2026-12-03
 
 No answer to a query that was answering moved, and nothing needs rebuilding.
