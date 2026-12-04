@@ -1,5 +1,59 @@
 # Changelog
 
+## 2.24.0 — 2026-12-05
+
+**An answer can move — on a shape no corpus we measured holds.** A molecule
+that 2.x refused at ingest is read. **A database gains that molecule only by
+a rebuild**; nothing else needs one, and an index built by 2.23 opens as
+before.
+
+### A ring of more than 24 atoms no longer joins a fused aromatic system
+
+Aromaticity is decided ring by ring and then over combinations of fused
+rings. RDKit leaves a ring of more than 24 atoms out of those combinations —
+it is judged on its own — and until this release we did not. Two
+consequences, both fixed:
+
+- **A real molecule was refused.** PubChem CID 175203973 is thirty benzene
+  rings linked ortho to ortho into one macrocycle. Its sixty-membered ring
+  shares a bond with every benzene, the combinations through it ran past the
+  work budget that protects the server, and `index build` rejected the row —
+  the one PubChem molecule of 124 427 347 that 2.x lost. It is read now, with
+  180 aromatic atoms and 180 aromatic bonds, which is RDKit's answer.
+- **Answers moved: a large ring could be called aromatic through a
+  neighbour.** A conjugated ring past 24 atoms that is not aromatic alone
+  could be made so by a ring fused to it: [28]annulene fused to
+  cyclobutadiene read 30 aromatic atoms and reads none, as in RDKit. On 354
+  hand-written molecules of that kind — large annulenes fused to small
+  rings, expanded porphyrins, macrocycles with fused heterocycles — 94 moved,
+  every one to RDKit's answer; we disagreed with RDKit on 106 of them before
+  and on 12 after, and those 12 are a separate, older difference (a sulfur
+  in a large ring). **In collections it is rare: flag by flag on every atom
+  and bond, none of 2 897 819 ChEMBL molecules moved and none of the first
+  10 000 000 PubChem molecules.** That is weaker than it sounds for ChEMBL —
+  only 6 of its molecules have a fully conjugated ring past 24 atoms fused
+  to another ring. Our reference query sets are unmoved. A ring past 24
+  atoms that is aromatic alone still is: thirteen
+  benzenes round a 26-membered ring keep their thirteen linking bonds
+  aromatic, as in RDKit.
+
+### Some queries refused for their cost are answered
+
+A SMILES query is held to a counted amount of perception work and refused by
+name past it. Ladder-shaped queries with a long ring fused to dozens of small
+ones — a prism of 31 rungs spelled with double bonds was our test case — fell
+under the same combinations and were refused; they are read now, for half a
+percent of the budget, with RDKit's aromatic atoms. The budget is unchanged
+and still refuses what it was written for: the same prism at 180 rungs is
+refused, by ring perception, and a sheet of 289 fused six-rings with one
+four-ring on its edge is refused by the combinations, in 0.16 s.
+
+### Still true
+
+- The published PubChem measurements in the README are of an index built
+  before this release; it holds 124 427 346 molecules, not 124 427 347.
+- We did not look for further molecules of this shape in other collections.
+
 ## 2.23.1 — 2026-12-03
 
 No search answer moved and nothing needs rebuilding.
