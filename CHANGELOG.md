@@ -1,5 +1,104 @@
 # Changelog
 
+## 2.26.0 — 2026-12-05
+
+**A hydrogen written as an atom in a query now finds what it asks for.**
+`[H]C`, `[#1]N`, `C([H])([H])[H]` — a query that drew a hydrogen as its own
+atom found nothing in 2.25.1 and before, as SMARTS and as a structure,
+because an index stores an ordinary hydrogen as a count on its heavy atom and
+holds no hydrogen atom to match. Such a hydrogen is now read as a requirement on its
+neighbour: *this atom carries at least that many hydrogens*. That is how
+Arthor answers these queries and what `RDKit`'s `MergeQueryHs` does, and on
+every probe where the two agree our rows are now theirs, identifier for
+identifier.
+
+No rebuild is needed: the change is in how a query is read, not in what an
+index holds.
+
+### Answers moved
+
+Only queries that write a hydrogen as an atom, and all of them in one
+direction — from nothing to an answer. On World-Drugs (3 004 rows), as
+SMARTS:
+
+| query | 2.25.1 | 2.26.0 |
+|---|---|---|
+| `[H]C` | 0 | 2 883 |
+| `[H]N` | 0 | 1 422 |
+| `C([H])([H])[H]` | 0 | 2 236 |
+| `[#7](-[#1])-[#1]` | 0 | 589 |
+
+One row of our own recorded answers moved: `[#6]-[#1]` on the 35 hand-written
+molecules that carry hydrogens as atoms, 16 to 28, which is `RDKit`'s merged
+answer by set. The 386 PAINS patterns that write `[#1]` — left out of every
+check until this reading was decided — now agree with `RDKit` on all 1 158
+pattern-and-corpus rows, 32 of which hold a hit.
+
+### What folds, exactly
+
+A hydrogen folds when the atom says hydrogen and nothing that narrows it
+(`[H]`, `[#1]`, `[#1;X1]`; a charge or mass of exactly 0 is allowed), it has
+exactly one bond, the bond is unwritten or means the same as `-`, `~`, `!@`, `!:`
+or several of them at once (`[H]-;!@C`, `[H]-,~C`), and the atom at the other end is not
+itself a hydrogen. The same holds inside `$()`. Several
+hydrogens on one atom add up: `C([H])([H])[H]` asks for three.
+
+These stay as written, and so match only a hydrogen the collection itself
+stores as an atom (a deuterium, a hydrogen the input spelled out): `[H][H]`, a
+lone `[H]`, an isotope (`[2H]C`), a charged hydrogen (`[H+]`), a hydrogen
+offered as an alternative (`[#1,#6]C`), and a hydrogen between two atoms
+(`C[H]C`).
+
+### Where the two references disagree, and which way we went
+
+- `[H]=C`, `[H]!=C`, `[H]!=;!#C`, `[H]-,=C`, `[H]@C`, `[H+]C`, `C[H]C`: `RDKit` merges
+  them, Arthor finds nothing. **We find nothing.**
+- `[H]:c`: `RDKit` merges it, Arthor refuses the query as always false. We
+  find nothing.
+- `[H]-,!@C`, `[#1;+0,0*]C`: `RDKit` merges them, Arthor finds nothing. We
+  find nothing.
+- `[*;#1]C`, `[#1;+0;D1]C`, `[#1;+0;-0]C`, `[0H+0]C`: Arthor folds them,
+  `RDKit` does not. **We fold.**
+- `C[$([#1])]`: Arthor answers as if it folded, `RDKit` finds nothing. **We
+  find nothing** — inside the `$()` the hydrogen has no neighbour to fold
+  into.
+
+### Configuration, only when you ask for it (`qopts=G`)
+
+Without `G` nothing below applies. With it, a hydrogen folded off a
+tetrahedral centre or off a double bond keeps the configuration the string
+states when read as SMILES: `[H][C@@](C)(N)C(=O)O` asks for the same hand as
+`[C@@H](C)(N)C(=O)O`, wherever the hydrogen is written.
+
+⚠ **`RDKit`'s merged SMARTS does not do this, and on these queries we differ
+from it knowingly.** Its merge keeps the `@`/`@@` mark without accounting for
+where the removed hydrogen stood, so for half of the spellings it asks for
+the mirror image of what its own SMILES reader makes of the same string; and
+it drops a double bond's configuration when the mark was written on the
+hydrogen's bond. Arthor, asked the same query as a structure, returns the
+rows we do; asked as SMARTS it returns `RDKit`'s. A centre given two
+hydrogens states no configuration.
+
+### Still true
+
+- **A structure query drawn as a radical counts its folded hydrogens into
+  the radical's own count**, so `[CH2][H]` and `[C]([H])([H])[H]` are
+  `[CH3]`: 2 236 rows on World-Drugs. Arthor answers 2 883 for `[CH2][H]`
+  and 2 948 for `[CH3]` there. Such a count is of hydrogens the collection
+  holds as counts: a radical query does not find a molecule whose input
+  spelled that hydrogen out as an atom (`[H]OC`), drawn or bracketed.
+- As a structure query (not SMARTS), a string with `#1`, `~` or `$()` is
+  still refused as invalid SMILES here; Arthor accepts some of them
+  (`[#1]C`). Ask those as SMARTS.
+- A query that sat exactly at the expression-depth limit of 256 on the atom
+  a hydrogen folds into is refused, since folding adds a term there; the
+  message names byte 0 rather than the atom.
+- With `G`, a double bond end that marks both of its substituents with the
+  same slash, one of them a hydrogen (`C\C=C(/[H])/F`), takes the
+  hydrogen's mark; `RDKit` reads that string the other way.
+- Arthor asks a drawn tetrahedral configuration by default and we ask it
+  only under `G`; that difference is older than this release and unchanged.
+
 ## 2.25.1 — 2026-12-05
 
 **A fix to 2.24.0 and 2.25.0: the server now tells you which indexes were
