@@ -1,5 +1,44 @@
 # Changelog
 
+## 3.1.0 — 2026-12-05
+
+**Only for a server run with `--max-candidates`** — off by default, and
+nothing else changes.
+
+- **A search cut by `--max-candidates` is now the same answer on every run.**
+  The bound used to be read after each batch of about 512 molecules, against
+  a count the worker threads shared — and every worker takes a batch before
+  any has finished one. So where the cut fell depended on the scheduler: with
+  `--max-candidates 100` over 3 004 molecules, forty freshly started 3.0.0
+  servers answered benzene *1 973, complete* thirty-nine times and *1 536,
+  stopped after verifying 2 048* once. Each answer was honest about itself;
+  no two runs owed each other the same one, and a cached search kept
+  whichever came first.
+- From 3.1.0 the bound picks its rows before a thread starts: whole batches
+  in row order, up to the first batch that reaches the bound. The same forty
+  servers answer *442, stopped after verifying 512* forty times on one
+  shard, and six of six on two. Deleted rows do not count toward the bound,
+  as before.
+- A bounded search that leaves only deleted rows unread is complete, and says
+  so; it used to be called a floor.
+
+### Answers moved
+
+Under `--max-candidates N` only. A bounded search verifies less than a batch
+past `N` where it used to verify up to a batch per thread more —
+and, on a collection a few batches long, often all of it. So a search that
+came back complete under a small bound on 3.0.0 can come back as a floor with
+a warning on 3.1.0, and a negated search that was answered then is refused
+now, because a floor has no complement. A bound at or past the collection's
+size still answers complete. Without the option no answer moves.
+
+### Still true
+
+- A search cut by `--max-seconds` still depends on the machine and its load:
+  a clock is not a count.
+- For a Substructure, SMARTS or Formula search the bound is rounded up to a
+  batch, not exact.
+
 ## 3.0.0 — 2026-12-05
 
 ⚠ **Breaking, and the reason for a major version: a configuration your query

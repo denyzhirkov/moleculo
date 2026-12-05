@@ -64,8 +64,8 @@ without it.
 
 ## Install
 
-**This README describes 3.0.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.0.0):
+**This README describes 3.1.0.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.1.0):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -93,7 +93,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-3.0.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-3.1.0-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -108,8 +108,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-3.0.0-<platform>.tar.gz
-cd moleculo-3.0.0-<platform>
+tar xzf moleculo-3.1.0-<platform>.tar.gz
+cd moleculo-3.1.0-<platform>
 ./moleculo --version
 ```
 
@@ -853,9 +853,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=3.0.0
-ARG SHA256_AMD64=619af15bc80988e88478f0f1127bd58a5b8e706f9d92a0c3c35999a5fe191cba
-ARG SHA256_ARM64=bca5de8a27ed1182e3c685c7fb59288b86816cb6f313e189e8bbb59f47c38738
+ARG VERSION=3.1.0
+ARG SHA256_AMD64=839ffe361a0c6109cf804d2edb1640bfdeedf59c752384212561c8c98fce2a9f
+ARG SHA256_ARM64=43fc79fe7375f9c2655264e2a94d760b5679d55183dc9a601676f755ec1908b1
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -890,10 +890,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:3.0.0 .
+docker build -t moleculo:3.1.0 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:3.0.0
+  moleculo:3.1.0
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -902,8 +902,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 3.0.0: the build
-printed `moleculo-3.0.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 3.1.0: the build
+printed `moleculo-3.1.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 004-molecule index mounted and `--network none`, read *healthy* within
 8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -954,7 +954,7 @@ as final. Nothing is silently truncated and called complete.
 | option | meaning |
 |---|---|
 | `--max-seconds N` | wall clock per search. `0` removes it. |
-| `--max-candidates N` | molecules per search. `0` removes it. Time is the bound that protects a server; a molecule count bounds work whose duration depends on the corpus. ⚠ Approximate: it is checked between batches, so a search runs somewhat past it, and near it the same search can finish complete on one run and be cut short on the next — the answer says which. |
+| `--max-candidates N` | molecules per search. `0` removes it. Time is the bound that protects a server; a molecule count bounds work whose duration depends on the corpus. ⚠ Rounded up to a batch: a Substructure, SMARTS or Formula search reads whole batches in row order — 512 molecules at the default block size — and stops after the first batch that reaches `N`, so it verifies less than a batch past `N`, **the same molecules on every run and at every thread count** (from 3.1.0; before it the cut depended on thread scheduling, and the same search could finish complete on one run and be cut short on the next). The answer says how many it verified. |
 | `--max-concurrent-searches N` | searches running at once. Default one per core, since a scan already claims every core. |
 | `--max-queued-searches N` | arrivals that may wait for a slot. Default matches the pool. |
 | `--abandon-after-seconds N` | stops a search nobody has asked for in this long. Default 5; `0` never stops one. Not a bound on a search, so `--no-search-limit` leaves it alone. |
@@ -1919,7 +1919,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:3.0.0         # built from the Dockerfile above, in your registry
+    image: moleculo:3.1.0         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }
