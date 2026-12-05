@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.1.1 — 2026-12-06
+
+The search page only; no search answers differently.
+
+- **Our editor reads the field again when the search type changes the
+  reader.** The field goes into the editor as a SMILES unless the type is
+  SMARTS. With `[OH]c1ccccc1` read in under Substructure and the type then
+  turned to SMARTS, the drawing stayed the SMILES reading — an oxygen on a
+  benzene ring — while the field, as a SMARTS, asks that oxygen for a
+  hydrogen: on the 3 004-molecule example collection the count beside the
+  drawing said 744 and Search answered 289. Now a field that was read in and
+  not drawn on since is read again with the reader the new type uses. A
+  drawing you have edited is left alone, as before.
+- **A field the editor could only draw with a loss shows no count.** The
+  note already says what the drawing dropped; the count beside it is now
+  hidden as well, since it would be the count of a question the field does
+  not ask. One way there: a query with a drawn stereocentre, read whole as a
+  SMILES, is drawn without its stereo marks when read as a SMARTS.
+
 ## 3.1.0 — 2026-12-05
 
 **Only for a server run with `--max-candidates`** — off by default, and

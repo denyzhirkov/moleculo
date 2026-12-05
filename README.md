@@ -64,8 +64,8 @@ without it.
 
 ## Install
 
-**This README describes 3.1.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.1.0):
+**This README describes 3.1.1.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.1.1):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -93,7 +93,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-3.1.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-3.1.1-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -108,8 +108,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-3.1.0-<platform>.tar.gz
-cd moleculo-3.1.0-<platform>
+tar xzf moleculo-3.1.1-<platform>.tar.gz
+cd moleculo-3.1.1-<platform>
 ./moleculo --version
 ```
 
@@ -853,9 +853,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=3.1.0
-ARG SHA256_AMD64=839ffe361a0c6109cf804d2edb1640bfdeedf59c752384212561c8c98fce2a9f
-ARG SHA256_ARM64=43fc79fe7375f9c2655264e2a94d760b5679d55183dc9a601676f755ec1908b1
+ARG VERSION=3.1.1
+ARG SHA256_AMD64=70012b68381c50427188fef37bb80052319dd92b94d48f853d35faecec7a6427
+ARG SHA256_ARM64=3b1467bf2f28f71622e5154574437df483bc26143d11c3b1ae4303d4838e6210
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -890,10 +890,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:3.1.0 .
+docker build -t moleculo:3.1.1 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:3.1.0
+  moleculo:3.1.1
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -902,8 +902,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 3.1.0: the build
-printed `moleculo-3.1.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 3.1.1: the build
+printed `moleculo-3.1.1-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 004-molecule index mounted and `--network none`, read *healthy* within
 8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -1919,7 +1919,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:3.1.0         # built from the Dockerfile above, in your registry
+    image: moleculo:3.1.1         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }
