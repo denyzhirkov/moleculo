@@ -1,5 +1,63 @@
 # Changelog
 
+## 2.25.0 — 2026-12-05
+
+**Answers moved, on rare molecules: a ring that holds a radical heteroatom is
+no longer aromatic.** An index built by an earlier 2.x opens as before and
+answers as it did; **a rebuild is what moves the rows it already holds**. A
+query that draws such a ring is read the new way at once.
+
+⚠ **Until that rebuild, a query that draws such a ring does not find the rows
+it is in.** The query is read as not aromatic and the stored row still says
+aromatic, so the two do not meet. Measured with the published binaries on an
+index of five molecules built by 2.24.0: `C1=C[N]C=C1` found 3 rows under
+2.24.0 and finds 0 under 2.25.0; after a rebuild it finds 2 — the radical
+and the cation `C1=C[NH+]C=C1`, and no longer pyrrole. `C1=C[Se+]C=C1` goes
+1, 0, 1 the same way. Every other query answers on the old index as it did.
+If a collection holds such molecules and they matter, rebuild it.
+
+### A heteroatom with an unpaired electron takes no part in an aromatic ring
+
+The pyrrolyl radical, `C1=C[N]C=C1`, has a ring nitrogen with two bonds and no
+hydrogen. We counted a donated pair on it, called the ring aromatic, and wrote
+the molecule out as `c1ccnc1` — a string our own reader refuses, because
+nothing in it says the nitrogen is short a bond. RDKit excludes such an atom
+by rule (a heteroatom, or a charged carbon, with an unpaired electron), and
+Arthor reads these rings as not aromatic too. We now do the same. The rule
+covers nitrogen and phosphorus radicals, cations a bond short of their
+valence (`[NH+]` between two single bonds, `[N+]` with three), `[S+]`,
+`[O+]`, `[Se+]`, `[Te+]` in the same position, and anions one bond past
+theirs (`[S-]`, `[Se-]` between two single bonds). A neutral carbon radical in a
+ring is unaffected, as in RDKit.
+
+- **Answers moved.** 46 of the first 10 000 000 PubChem molecules change
+  their aromatic atoms, every one to exactly RDKit's, atom by atom; we
+  differed from RDKit on all 46 before. In ChEMBL none of 2 897 819 changes —
+  but only 3 ChEMBL molecules hold such an atom in a ring at all. For a
+  search this means: an aromatic query atom or bond (`c`, `n`, `:`, `a`) no
+  longer matches those rings, and an aliphatic one (`N`, `[N;R]`, `C=C`)
+  now does. Our reference query sets are unmoved.
+- **On four of the 46 the references disagree with each other.** Chlorophyll-
+  like macrocycles with a radical nitrogen: RDKit reads no aromatic atom,
+  Arthor reads 14 or 15. We read RDKit's now, and read 5 or 21 before — which
+  was neither.
+- **Everything we write, we read.** Over those ten million PubChem molecules
+  and the whole of ChEMBL, no molecule's written SMILES is refused when read
+  back. 43 were before. 2.22.2 had already made the *search* for such a
+  molecule work; this removes the cause.
+
+### Still true
+
+- One molecule of the 46 comes back from a write–read–write with two
+  ring-closure digits exchanged. It is the same molecule; the writer is not
+  canonical and was not made so.
+- The phenyl cation written `C1=CC=C[C+]=C1` is aromatic here and in Arthor
+  and not in RDKit. It is not a radical and this change does not touch it.
+- Beyond the first ten million PubChem molecules the same change was checked
+  on the next forty million: 156 more molecules move, 154 to exactly RDKit's
+  atoms and 2 part of the way (selenium-containing porphyrin analogues,
+  where an older difference in large rings remains); none moves away.
+
 ## 2.24.0 — 2026-12-05
 
 **An answer can move — on a shape no corpus we measured holds.** A molecule
