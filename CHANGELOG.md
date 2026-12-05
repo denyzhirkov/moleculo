@@ -1,5 +1,50 @@
 # Changelog
 
+## 2.25.1 — 2026-12-05
+
+**A fix to 2.24.0 and 2.25.0: the server now tells you which indexes were
+built before their chemistry changes.** No answer moves. After the upgrade
+**every 2.x index built by 2.25.0 or earlier is named as built under an older
+perception** — in the server log at start and as a `perception` field on
+that database's index entries in `/dt/data` — and keeps answering exactly as it did. `moleculo
+index migrate <database-dir>` re-derives the chemistry of the rows the index holds, from its
+own records, without the original input.
+
+⚠ **Look on the server that holds the index.** A coordinator answering
+through other servers (`parts.json`) lists no `perception` field for them;
+ask each part's own `/dt/data`.
+
+### What was wrong
+
+An index stores each molecule's hydrogens, rings and aromatic flags, with a
+stamp naming the model that derived them, so that a server whose model has
+moved on can say so. 2.24.0 (a ring of more than 24 atoms no longer joins a
+fused aromatic system) and 2.25.0 (a heteroatom with an unpaired electron
+takes no part in an aromatic ring) each changed the model and did not move
+the stamp. A 2.24.0 or 2.25.0 server therefore served older indexes without
+a word, and `index migrate` saw nothing to do.
+
+What that silence cost is in the 2.25.0 entry below: on an index built
+before it, a query that draws a ring with a radical heteroatom finds no row
+until the index is rebuilt. That is unchanged here — it is now announced,
+and `index migrate` fixes it.
+
+### Still true
+
+- **An index built by 2.25.0 itself is named too, although its chemistry is
+  current.** It carries the same stamp as the older ones and the server
+  cannot tell them apart by it. `index migrate` ends the notice; skipping it
+  costs nothing but the notice. An index built by 2.24.0 is one model behind.
+- Migrating is a rebuild: on a large collection it takes about as long as
+  building did. An index you do not migrate keeps working.
+- **`index migrate` cannot bring back a row that was refused when the index
+  was built.** The molecule 2.24.0 began to read (PubChem CID 175203973) is
+  in an older index only after a build from the input.
+- Which collections hold a molecule the two changes touch was measured for
+  2.24.0 and 2.25.0 and is rare (see those entries); the notice is given for
+  every older index all the same, because the stamp is a statement about the
+  model, not about your molecules.
+
 ## 2.25.0 — 2026-12-05
 
 **Answers moved, on rare molecules: a ring that holds a radical heteroatom is
