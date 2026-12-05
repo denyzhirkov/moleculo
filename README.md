@@ -39,30 +39,33 @@ without this software. It describes format version 4, which 2.0 writes;
 version 3, the frozen format of 1.x that `index migrate` reads, is summarised
 at its end.
 
-What 2.x promises, and what it deliberately does not, is
+What 3.x promises, and what it deliberately does not, is
 [`COMPATIBILITY.md`](https://github.com/denyzhirkov/moleculo/blob/main/COMPATIBILITY.md):
 the wire, the command line, the configuration, index format 4 and the metric
 names are stable. An answer moves only in a minor release, and only under a
-heading that says so. What 2.0 changed against 1.x is listed there too, under
+heading that says so. **What 3.0 changed against 2.x is one thing — a
+configuration a query draws is required of a hit by default, and `geometry=0`
+asks the 2.x question** — and it is listed there under *Upgrading from 2.x to
+3.0*; a 2.x index is served unchanged. What 2.0 changed against 1.x is under
 *Upgrading from 1.x to 2.0*.
 
 **Licence:** free for academic, non-profit and personal non-commercial use;
 commercial use needs a paid licence after a 30-day evaluation — see
 [Licence](#licence).
 
-⚠ **2.x has not been compared with Arthor.** Its search speed against 1.1.0
+⚠ **Neither 2.x nor 3.0 has been compared with Arthor for speed.** The search speed of 2.0 against 1.1.0
 is measured on the 1 000 000 rows the bar names, and both bars are met; the
-comparison with Arthor was owed before 2.0.0, the public instance has not
-answered since 2026-11-09, and every 2.x release so far has shipped without
-it.
+comparison with Arthor was owed before 2.0.0, the public instance was silent
+for weeks from 2026-11-09, and every 2.x release and 3.0.0 have shipped
+without it.
 [Known limitations](#known-limitations) says what else is unmeasured.
 
 ---
 
 ## Install
 
-**This README describes 2.26.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v2.26.0):
+**This README describes 3.0.0.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.0.0):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -90,7 +93,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-2.26.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-3.0.0-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -105,8 +108,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-2.26.0-<platform>.tar.gz
-cd moleculo-2.26.0-<platform>
+tar xzf moleculo-3.0.0-<platform>.tar.gz
+cd moleculo-3.0.0-<platform>
 ./moleculo --version
 ```
 
@@ -850,9 +853,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=2.26.0
-ARG SHA256_AMD64=68313663637470c78354bfe5d48704cca6bd557f6a631541a1792e08e2c0a99f
-ARG SHA256_ARM64=874253fff8c285220b77571cf40c2218aef97b78b9c25c47e18f559c2bedb877
+ARG VERSION=3.0.0
+ARG SHA256_AMD64=619af15bc80988e88478f0f1127bd58a5b8e706f9d92a0c3c35999a5fe191cba
+ARG SHA256_ARM64=bca5de8a27ed1182e3c685c7fb59288b86816cb6f313e189e8bbb59f47c38738
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -887,10 +890,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:2.26.0 .
+docker build -t moleculo:3.0.0 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:2.26.0
+  moleculo:3.0.0
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -899,8 +902,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 2.26.0: the build
-printed `moleculo-2.26.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 3.0.0: the build
+printed `moleculo-3.0.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 004-molecule index mounted and `--network none`, read *healthy* within
 8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -1195,7 +1198,7 @@ curl -G 'http://localhost:8080/dt/mydb/search' \
 | `I` | lock isotope |
 | `S` | lock stereochemistry **out** — every atom the query did not already speak about must *not* be a stereocentre. ⚠ The opposite of what the letter suggests |
 | `N` | **negate**: return the molecules that do *not* match. Not a lock — it does not rewrite the query |
-| `G` | **ours, not Arthor's**: enforce the configurations the query draws, so a chiral query stops matching its mirror |
+| `G` | **ours, not Arthor's**: enforce *every* configuration the query draws — its stereocentres and its double bonds — in either search type. What a request without it is held to is [below](#stereo-by-default) |
 
 ⚠ **`R`, `C`, `Q`, `I`, `S` and `N` are Arthor's**; `G` is an extension of ours
 and Arthor answers `400` to it, which is why it is a letter rather than a query
@@ -1204,7 +1207,8 @@ different answer with no way to know.
 
 **`geometry=1` is the same lock under a name of ours** — `&geometry=1` beside
 `query=`, values `1` and `0`. Both spellings resolve to one lock before anything
-searches. ⚠ **Reach for `qopts=G`**: point a client that writes `geometry=1` at
+searches. **`geometry=0` enforces no configuration at all**, and it is the only
+spelling that does (up to 2.26.0, `0` was the default said out loud). ⚠ **Reach for `qopts=G`**: point a client that writes `geometry=1` at
 Arthor and it is quietly ignored, where `qopts=G` is refused with a `400`, and a
 refusal is the answer you want there. The parameter exists because `G` is a
 letter in *their* vocabulary and we guessed it was free: on the day they spell
@@ -1212,23 +1216,42 @@ letter in *their* vocabulary and we guessed it was free: on the day they spell
 about your client changes. Asking for both at once in opposite directions —
 `qopts=G&geometry=0` — is a `400` rather than a winner.
 
-⚠ **Without `G`, a query that draws a stereocentre matches both enantiomers**,
-which is what `RDKit` does by default: on a 3 004-molecule collection it answers
-the same for a chiral query and for its mirror (207 and 207 reading the query
-as SMARTS, 234 and 234 reading it as a molecule). `G` is how you say you meant
-the wedge.
+<a id="stereo-by-default"></a>
+⚠ **A drawn configuration binds by default, as Arthor's rows do.**
+A request that says nothing about stereo — neither `G` nor `geometry` — is held
+to this:
 
-⚠ **Arthor does not do the same, and up to 2.22.0 this page said it did.** On
-that collection it *counts* 212 for the query and 212 for its mirror when you
-ask for fewer rows than there are hits, and that count does not test which way
-the centre points — but the rows it hands you do: **108 and 112**. So if you are
-moving from Arthor and your queries draw stereocentres, **without `qopts=G` you
-get both hands where Arthor gave you one.** With it, measured on four queries
-by identifier: the two answers are the same set in type `SMARTS`, and from
-2.23.0 in type `Substructure` too — `C[C@H](N)C(=O)O` under `G` is the same
-123 rows on both, and its mirror the same 66. (Up to 2.22.2 it was 116 and 60
-here: a hydrogen written on the chiral atom was required of the hit.) The
-question of the default is open.
+| | a stereocentre drawn | a double bond drawn `/` `\` |
+|---|---|---|
+| type `Substructure` | must match as drawn | either geometry matches |
+| type `SMARTS` | must match as drawn | must match as drawn — but inside `$()` either geometry matches |
+| `qopts=G` or `geometry=1`, either type | must match as drawn | must match as drawn, inside `$()` too |
+| `geometry=0`, either type | either hand matches | either geometry matches |
+
+A stereocentre drawn inside `$()` binds by default as it does outside. ⚠ **A
+double bond inside `$()` does not, because neither Arthor nor `RDKit` binds
+it**: `[$(C/C=C/C(=O)O)]` on World-Drugs is 115 identifiers by default, as on
+both of them, and 19 under `G`, which binds it — that reading is ours alone.
+
+So `C[C@H](N)Cc1ccccc1` as a structure query is 108 rows on World-Drugs and its
+mirror 112, where `geometry=0` gives both hands and the unmarked compound, 218.
+A molecule that states no configuration where the query states one is not a
+hit: *give me this hand* does not hand back a row that might be either.
+
+⚠ **Up to 2.26.0 the default was `geometry=0`'s answer**, both hands for every
+query, which is `RDKit`'s default too (it ignores all stereo unless asked). If a
+client depended on that, add `&geometry=0`. ⚠ **`G` beside `geometry=0` asks
+for opposite answers and is a `400`.**
+
+⚠ **Measured against Arthor rather than read**, on its public 3 004-molecule
+collection, 28 queries in both types, by identifier, every search polled to the
+end: the default equals its rows on 53 of 56. The three it does not are SMARTS
+double bonds where Arthor is narrower and this build agrees with `RDKit`'s
+`useChirality` reading: `C/C=C/c1ccccc1` and `C/C=C\c1ccccc1` (one row each
+that `RDKit` reads with that geometry) and `C/C(C)=C/C` (76 identifiers here, 51
+there — an end that carries two like substituents). ⚠ **Read Arthor's rows,
+not its count**: on a stereo query its `recordsFiltered` does not test which
+way the centre points — 212 for a query whose rows are 108.
 
 ⚠ **Every substructure search scans: index format 4 has no screening index.**
 A 1.x shard carried a small index of the path features its molecules hold, and
@@ -1303,20 +1326,36 @@ zero. ⚠ From 2.23.1 only once the search has finished: a response with
 }
 ```
 
-Three things it tells you, and all three are things you cannot otherwise find
+Four things it tells you, and all four are things you cannot otherwise find
 out without redrawing the query several ways:
 
 - **which fragment of the query the collection simply does not hold** — often
   the whole answer;
-- **which `qopts` locks were in force.** ⚠ This is the commonest invisible cause
-  of a surprising empty result: `R` stops benzene matching naphthalene and `C`
-  stops hexane matching cyclohexane, and a caller who left one on has no way to
-  see that from a zero;
+- **which `qopts` locks were in force** — `R`, `C`, `Q`, `I` and `S`. ⚠ This is
+  the commonest invisible cause of a surprising empty result: `R` stops benzene
+  matching naphthalene and `C` stops hexane matching cyclohexane, and a caller
+  who left one on has no way to see that from a zero;
+- **whether the search enforced a configuration your query draws** —
+  `"configurationBound": true`, present only when it did. By
+  [default](#stereo-by-default) a drawn stereocentre must match as drawn, so a
+  collection holding only the other hand answers nothing; the summary then says
+  so and that `geometry=0` ignores it. It is read off the pattern searched, so a
+  mark with nothing to enforce (`[H]/C=C/C(=O)O`, whose only substituent on one
+  end is the hydrogen) does not set it. ⚠ When a `qopts` letter is in force as
+  well, both are named and neither is blamed: which one removed the hits would
+  take a second search to know. Like `activeLocks` it is a fact about the
+  request, not a cause: when a fragment exists in no molecule, the summary says
+  only that, because nothing else could have emptied the answer;
 - **how many tautomeric forms your query has.** A substructure search is exact:
   draw the enol, and a collection that stores the keto form matches nothing. The
   count includes the form you drew, so `1` means there is no other and rules the
   question out. ⚠ `"tautomerFormsComplete": false` means enumeration hit its
   bound and the count is a **floor**, not a total.
+
+⚠ **A negated search (`qopts=N`) that comes back empty carries no `explain`.**
+Every molecule matched the query you negated, and each sentence above describes
+a query that found nothing — a bound centre or a lock *narrows* the query, which
+widens its negation.
 
 ⚠ **The tautomer count is a fact about your query and never about the
 collection.** "This query has four forms" is arithmetic on the string you sent;
@@ -1790,6 +1829,13 @@ coordinator that receives an answer from a part on another build says so in the
 database serving — but read that warning: an older part answers by older rules,
 and the one that bites is silent. A 0.23.0 part ignores `geometry=1` entirely
 and returns the unlocked answer, which is 207 rows where this build returns 108.
+⚠ **A part on 2.26.0 or earlier answers a request that says nothing about
+stereo with *its* default** — every configuration ignored — because the
+coordinator forwards the parameters as the client sent them and adds none, and
+no older build reads a spelling for "a centre and not a double bond". Merged
+with parts on this build, a query that draws a configuration gets both hands
+from the old part and one from the new. `qopts=G` and `geometry=0` mean the
+same on every build since 0.24.0.
 A part older than 0.24.0 stamps nothing at all, and the coordinator names it for
 that too.
 
@@ -1873,7 +1919,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:2.26.0         # built from the Dockerfile above, in your registry
+    image: moleculo:3.0.0         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }
@@ -1929,7 +1975,7 @@ Prometheus text format, always on, on the same port as everything else:
 label, and neither can an invented HTTP method: `method` is one of the seven
 standard ones or `other`. `database` appears only where the catalog holds that name, so the label
 set is bounded by what you serve, not by what clients send. **No metric carries
-a query**, and the names are part of the 2.x promise.
+a query**, and the names are part of the 3.x promise.
 
 What to alert on: `moleculo_search_queue{state="waiting"}` near its capacity (a
 `503` is next), `rate(moleculo_searches_total{status="503"}[5m])` above zero,
@@ -2004,10 +2050,14 @@ competing for.
 `moleculo serve` puts a page on the port it listens to. Open it and you get a
 query field, the four search types, the collections you have mounted, and
 results. For a structure search it offers four locks — rings, chains, charge
-and isotope, which are `R`, `C`, `Q` and `I` — and for a similarity the
-measures Tanimoto, Dice, Dissimilarity and Manhattan.
+and isotope, which are `R`, `C`, `Q` and `I` — and an **ignore stereo** box,
+and for a similarity the measures Tanimoto, Dice, Dissimilarity and Manhattan.
+A stereocentre the query draws must match as drawn unless *ignore stereo* is
+ticked, and in a SMARTS search so must a drawn double bond's geometry (the
+[default](#stereo-by-default)); ticked, the page sends `geometry=0`, and the
+live count beside the editor asks the same.
 
-⚠ **The page is not the whole API.** `S`, `N` and `G`, `geometry=` and
+⚠ **The page is not the whole API.** `S`, `N` and `G`, `geometry=1` and
 `Tversky(α,β)` are reached through the [API](#searching) only, as are
 `fmt=sdf` and [`identity`](#do-you-already-hold-this-compound).
 
@@ -2039,6 +2089,9 @@ with marks read in is drawn as that isomer and writes back as it. ⚠ **So a
 plain double bond in a drawing is always one isomer or the other.** To leave
 the geometry unstated, click the bond with the *either* tool — it is drawn
 crossed — and a SMILES that states none (`CC=CC`) arrives already crossed.
+⚠ A search asks that geometry of a hit only as SMARTS — which is how a drawing
+with a query feature is searched — or under `G`; as a structure query either
+isomer matches, while a wedge binds in both ([the default](#stereo-by-default)).
 Only bonds with a cis and a trans to tell apart are read: not one in a ring of
 seven atoms or fewer, nor one with two like substituents on an end. Checked the
 same way as the wedges: of 20 000 ChEMBL molecules with a marked double bond,
@@ -2300,7 +2353,7 @@ this build has spent its effort:
 | nothing matched | empty | `explain` says what was absent, and how many tautomeric forms your query has |
 | you ask "do we already hold this?" | ⚠ **no such endpoint** | `/dt/{db}/identity`, saying how each row merged and what it set aside |
 | your collection holds a wildcard atom and you search by formula | the row is unreachable — the wildcard is not in the formula | the formula carries it, `C7H6*NO`, and `*3` asks for exactly three |
-| your query drew stereochemistry | ignored | ignored by default, honoured on `qopts=G` |
+| your query drew stereochemistry | a centre binds; a double bond only in a SMARTS — in its rows, not its count | the same by default, `qopts=G` binds everything, `geometry=0` nothing |
 
 ⚠ **Every row of that table is a *reported fact*, not a benchmark**, and several
 of them exist because the honest answer was slower or emptier than the

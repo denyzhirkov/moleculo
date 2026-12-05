@@ -1,23 +1,29 @@
-# What 2.x promises
+# What 3.x promises
 
 moleculo follows [semantic versioning](https://semver.org) from 1.0.0 onwards.
-This file lists what that covers for 2.x. If something is not listed here, it is
+This file lists what that covers for 3.x. If something is not listed here, it is
 not promised, and you should not rely on it staying the same.
 
-⚠ **Two terms are used precisely below.** *Stable* means that a 2.x release
+⚠ **Two terms are used precisely below.** *Stable* means that a 3.x release
 will not remove it or change what it means. A release may still add to it. A
 *breaking change* is any change that could make a client, a script or an index
-that worked on 2.a stop working, or start meaning something else, on 2.b. Only
-3.0 may make one.
+that worked on 3.a stop working, or start meaning something else, on 3.b. Only
+4.0 may make one.
 
-⚠ **2.0 made breaking changes against 1.x**, which is what a major version is
-for. They are listed under [Upgrading from 1.x to 2.0](#upgrading-from-1x-to-20)
-below. The first of them is that **2.0 does not serve a 1.x index until it is
-converted** with `moleculo index migrate`.
+⚠ **3.0 made one breaking change against 2.x**, which is what a major version
+is for: **a configuration a query draws is now required of a hit by default.**
+It is described under [Upgrading from 2.x to 3.0](#upgrading-from-2x-to-30)
+below, with the one parameter that brings the 2.x answer back. Nothing on disk
+changed: a 2.x index is served by 3.0 as it is.
+
+⚠ **2.0 made breaking changes against 1.x.** They are listed under
+[Upgrading from 1.x to 2.0](#upgrading-from-1x-to-20) below. The first of them
+is that **2.0 and later do not serve a 1.x index until it is converted** with
+`moleculo index migrate`.
 
 ---
 
-## Stable across 2.x
+## Stable across 3.x
 
 ### The HTTP interface
 
@@ -29,7 +35,7 @@ converted** with `moleculo index migrate`.
   reasons are ours, because Arthor has no vocabulary for them: `Search
   Timeout` (503) and `Internal Error` (500, a request whose handler failed).
 - **Our extensions**: `GET|POST /dt/{db}/identity`, `POST /admin/reload`,
-  `/healthz`, `/readyz`, `/metrics`, `qopts=G`, `geometry=1`, and the
+  `/healthz`, `/readyz`, `/metrics`, `qopts=G`, `geometry=1`, `geometry=0`, and the
   `x-moleculo-version` response header, which is the same string
   `moleculo --version` prints. Since 2.0, an index entry in `/dt/data` may
   carry `perception`, the chemistry-rules version a shard was built with,
@@ -40,9 +46,11 @@ converted** with `moleculo index migrate`.
   clients that ignore fields they do not know.
 - ⚠ **Where we answer differently from Arthor, the difference is stable too.**
   Each one is listed in `README.md` with the mechanism behind it, for example
-  that the row column is a row id. A 2.x release will not quietly start
+  that the row column is a row id. A 3.x release will not quietly start
   behaving like the reference instead. If we ever do, the change is breaking and
-  waits for 3.0.
+  waits for 4.0. (This sentence is why 3.0 exists: 2.x ignored a drawn
+  configuration unless asked, Arthor's rows do not, and moving to its answer
+  could not be a 2.x release.)
 
 ### The command line
 
@@ -50,30 +58,30 @@ converted** with `moleculo index migrate`.
   meaning and its environment variable.
 - Exit status: `0` means success and non-zero means failure. The text of an
   error message is not stable. Script against the status, not the wording.
-- ⚠ **A configuration that starts on 2.a starts on 2.b**, with one exception: a
+- ⚠ **A configuration that starts on 3.a starts on 3.b**, with one exception: a
   setting that was deprecated with a warning for at least one minor release.
   Unknown flags are refused rather than ignored, and that stays true, so removing
-  a flag within 2.x would break a unit file that works today. That is why it
+  a flag within 3.x would break a unit file that works today. That is why it
   does not happen.
 
 ### What is on disk
 
 - **Index format version 4**, as [`INDEX-FORMAT.md`](INDEX-FORMAT.md) specifies
-  it. It is the format of 2.0, frozen from 2.0.0-rc.1 on and for all of 2.x.
-  Every index that 2.0.0 or a later 2.x release builds opens in every later
-  2.x release, with no rebuild and no migration step. A shard a 2.0 release
+  it. It is the format of 2.0 and of 3.0, frozen from 2.0.0-rc.1 on, for all of
+  2.x and all of 3.x. Every index that 2.0.0 or any later release builds opens
+  in every later 2.x and 3.x release, with no rebuild and no migration step. A shard a 2.0 release
   candidate built is format 4 too, and opens in 2.0.0 unchanged: the format
   did not move between rc.1 and 2.0.0. (Before rc.1, version 4 had never shipped, and
   its pre-release builds changed it without a new number; README § *Upgrading
   a 1.x index to 2.0* says what this build does with such a shard.)
-- ⚠ **Version 3, the format of every 1.x release, is not read.** A 2.x release
-  refuses a version-3 shard by name, and `moleculo index migrate` converts it.
+- ⚠ **Version 3, the format of every 1.x release, is not read.** A 2.x or 3.x
+  release refuses a version-3 shard by name, and `moleculo index migrate` converts it.
   A version-2 index, built before 0.8.0, is refused as an unknown version and
   cannot be converted: rebuild it from its input.
 - **`database.json`, the shard manifest and `parts.json`.**
 - ⚠ **A release that needs a rebuild for correctness says so** in its changelog
   entry, first line, even when the old index still opens. Opening the old index
-  is guaranteed. Getting the new answers from it is not. A 2.x shard records
+  is guaranteed. Getting the new answers from it is not. A format-4 shard records
   the chemistry rules it was built with, and one built under older rules is
   served as built and named in `/dt/data` (`perception`), so you can see which
   shards a rebuild would change. A coordinator's `/dt/data` does not carry the
@@ -117,9 +125,9 @@ version would promise a wrong answer. So:
   mechanism, and how many molecules it moved on a named corpus. A release
   without that section changed no answer on any corpus we run. That claim is
   checked: 168 pinned hit sets are part of every gate.
-- A patch release (2.x.**y**) never changes an answer.
+- A patch release (3.x.**y**) never changes an answer.
 - ⚠ **A fix that is in the stored chemistry reaches a shard only when the shard
-  is rebuilt.** A 2.x shard stores the hydrogens, rings and aromaticity it
+  is rebuilt.** A format-4 shard stores the hydrogens, rings and aromaticity it
   perceived at build. Such a release says so first, as above, and `/dt/data`
   names every shard that still answers by the older rules (on a database of
   parts, each part's own `/dt/data` does).
@@ -134,12 +142,51 @@ Anything stable is deprecated in a minor release before it is removed:
    removes it.
 2. Where the server or the CLI can tell that the deprecated thing was used, it
    logs a `warn` event **once per process**, not once per request.
-3. The deprecated thing keeps working for the rest of 2.x.
+3. The deprecated thing keeps working for the rest of 3.x.
 
-`qopts=G` is not deprecated. It remains the spelling to write, for the reason
-`README.md` gives. `geometry=1` exists for the day Arthor gives the letter `G`
-a meaning of its own. If that day comes, `G` is deprecated through the steps
-above and `geometry=1` carries the lock.
+`qopts=G` is not deprecated. It remains the spelling to write for *every
+configuration, everywhere in the query*, for the reason `README.md` gives.
+`geometry=1` exists for the day Arthor gives the letter `G` a meaning of its
+own. If that day comes, `G` is deprecated through the steps above and
+`geometry=1` carries the lock. `geometry=0` — no configuration is required —
+has no letter and needs none.
+
+---
+
+## Upgrading from 2.x to 3.0
+
+One change, and it is to answers, not to anything on disk or on the command
+line. Read the 3.0 entry of the changelog for the measurements.
+
+- ⚠ **A configuration the query draws is required of a hit unless you say
+  otherwise.** In 2.x a search ignored a drawn stereocentre and a drawn
+  double-bond geometry unless the request carried `qopts=G` (or `geometry=1`).
+  From 3.0, with neither:
+  - a **Substructure** search requires every drawn stereocentre and ignores
+    double-bond geometry;
+  - a **SMARTS** search requires every drawn stereocentre, and double-bond
+    geometry drawn outside `$()`.
+
+  That is what the rows of an Arthor server do. A query that draws a
+  configuration therefore returns fewer hits than it did on 2.x; a query that
+  draws none is unchanged.
+- **`geometry=0` is the 2.x answer.** Add it to a request and no configuration
+  is required, exactly as on 2.x without `G`. On 2.x `geometry=0` was accepted
+  and meant the same, so a client that sends it gets one answer from both.
+- **`qopts=G` and `geometry=1` mean what they meant**: every configuration,
+  everywhere in the query. A client that always sent `G` sees no change.
+- **An empty answer may carry `configurationBound`** in its explanation, and
+  its wording names `geometry=0`.
+- ⚠ **A coordinator and its parts must be upgraded together for this one.** A
+  part answers a request that names neither `G` nor `geometry` by its own
+  default, so a 2.x part beside 3.0 parts returns both hands where they return
+  one. The coordinator's `warning` names a part on another build. Requests
+  that carry `qopts=G` or `geometry=0` are answered alike by every build since
+  0.24.0.
+
+What did not change: the index format (a 2.x index opens in 3.0 with no
+rebuild and no migration), the routes and their response shapes, every flag
+and environment variable, and the metric names.
 
 ---
 
@@ -232,4 +279,4 @@ basis still costs aromaticity and the identity key.
 - **Parts**: upgrade the parts before the coordinator. A coordinator warns when
   a part runs a different build, and a part older than 0.24.0 sends no version
   at all.
-- Then read *Upgrading from 1.x to 2.0* above.
+- Then read *Upgrading from 1.x to 2.0* and *Upgrading from 2.x to 3.0* above.

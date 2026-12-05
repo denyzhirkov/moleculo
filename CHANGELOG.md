@@ -1,5 +1,107 @@
 # Changelog
 
+## 3.0.0 — 2026-12-05
+
+⚠ **Breaking, and the reason for a major version: a configuration your query
+draws is now required of a hit by default.** Until 2.26.0 a search ignored a
+drawn stereocentre and a drawn double-bond geometry unless the request carried
+`qopts=G`. From 3.0.0, with no option:
+
+| | drawn stereocentre | drawn double-bond geometry |
+|---|---|---|
+| Substructure | **required** (new) | ignored, as before |
+| SMARTS | **required** (new) | **required** (new), except inside `$()` |
+| `qopts=G` or `geometry=1`, either type | required | required, inside `$()` too — unchanged |
+| `geometry=0`, either type | ignored | ignored — **the 2.x answer** |
+
+**To get the 2.x answer, add `geometry=0` to the request.** 2.x accepts it
+too and means the same by it, so a client can send it before upgrading. A
+query that draws no configuration is not affected. A client that always sent
+`qopts=G` is not affected.
+
+Nothing on disk changed. **A 2.x index is served by 3.0.0 as it is — no
+rebuild, no migration.** Routes, response shapes, flags and metric names are
+unchanged. `COMPATIBILITY.md` is now the 3.x promise and has an *Upgrading
+from 2.x to 3.0* section.
+
+### Why
+
+This is what the rows of an Arthor server do, and this server exists to be
+put where one stood. 2.x's default was decided in August on a number: Arthor
+answered `C[C@H](N)Cc1ccccc1` and its mirror image with the same count, 212.
+That count is not a count of the rows it returns. Asked for the rows, it
+returns 108 for one hand and 112 for the other. `COMPATIBILITY.md` promised
+that 2.x would never quietly start answering as the reference does, so this
+could not be a 2.x release.
+
+### Answers moved
+
+Every query that draws a configuration, and only those. Measured on
+World-Drugs (3 004 rows) against the public Arthor instance, 28 queries in
+both types, compared by identifier:
+
+| query | type | 2.26.0 | 3.0.0 | Arthor's rows |
+|---|---|---|---|---|
+| `C[C@H](N)Cc1ccccc1` | Substructure | 218 | 108 | 108 |
+| `C[C@@H](N)Cc1ccccc1` | Substructure | 218 | 112 | 112 |
+| `C[C@H](N)C(=O)O` | Substructure | 183 | 123 | 123 |
+| `C[C@H](N)C(=O)O` | SMARTS | 175 | 116 | 116 |
+| `C/C=C/C` | Substructure | 503 | 503 | 503 |
+| `C/C=C/C` | SMARTS | 503 | 130 | 130 |
+| `c1ccccc1/C=C/c1ccccc1` | SMARTS | 25 | 13 | 13 |
+
+- **Stereocentres** (6 queries × 2 types): our rows are Arthor's on all 12.
+- **Double bonds, Substructure** (13 queries): Arthor ignores the geometry and
+  so do we; equal on all 13.
+- **Double bonds, SMARTS** (13 queries): equal on 10. On three Arthor returns
+  fewer rows than we do, and there we return what `RDKit` returns with
+  chirality on: `C/C=C/c1ccccc1` (56 identifiers against 55),
+  `C/C=C\c1ccccc1` (42 against 41) and `C/C(C)=C/C` (76 against 51 — a
+  double-bond end carrying two like substituents).
+- **Inside `$()`**, as SMARTS: a stereocentre is required and a double-bond
+  geometry is not — both references agree (`[$(C/C=C/C(=O)O)]` 115 rows on
+  each, and here). Under `qopts=G` we still require the geometry there (19),
+  which neither reference does; that is what `G` has always meant.
+- **`qopts=S` beside a drawn centre** follows the new default: 8 of 8 probes
+  equal Arthor's rows.
+
+With `qopts=G`, and with `geometry=0`, all 56 answers are what 2.26.0 gave
+with `G` and with no option. None of the pinned hit sets moved: they state
+their options.
+
+### Also
+
+- **An empty answer says when a configuration is what emptied it.** Its
+  explanation carries `configurationBound: true` and names `geometry=0`. With
+  a lock letter in force as well it names both and blames neither — 2.x, under
+  `G`, could blame the letter alone. `S` is now listed in `activeLocks`. A
+  negated search (`N`) that comes back empty carries no explanation: every
+  sentence there was written for a query that found nothing, and said so
+  falsely of one that excluded everything. When a fragment of the query exists
+  in no molecule, that is the only reason given.
+- **The search page has an "ignore stereo" box.** It sends `geometry=0`. The
+  editor's live hit count follows it.
+- The coordinator's version note no longer carries a run of spaces.
+
+### Still true
+
+- ⚠ **Upgrade a coordinator and its parts together.** A part answers a
+  request that names neither `G` nor `geometry` by its own default, so a 2.x
+  part beside 3.0 parts returns both hands where they return one; the answer
+  is then a mixture. The coordinator's `warning` names a part on another
+  build. `qopts=G` and `geometry=0` are answered alike by every build since
+  0.24.0, and there is no spelling a 2.x part reads as "centres, not double
+  bonds".
+- `RDKit`'s own default ignores every configuration, and with chirality on it
+  requires a double-bond geometry in a structure query where Arthor and we do
+  not. Neither is our default.
+- A count from an Arthor server on a query that draws a configuration is not
+  the number of rows it will return. Ours is.
+- An explanation that names both a lock letter and the configuration does not
+  know which of them emptied the answer.
+- What Arthor does on a form nobody asked it is unknown; the figures above
+  are 28 queries on one corpus, plus seven with `$()` and four with `S`.
+
 ## 2.26.0 — 2026-12-05
 
 **A hydrogen written as an atom in a query now finds what it asks for.**
