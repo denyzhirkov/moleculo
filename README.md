@@ -64,8 +64,8 @@ without it.
 
 ## Install
 
-**This README describes 3.2.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.2.0):
+**This README describes 3.3.0.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.3.0):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -93,7 +93,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-3.2.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-3.3.0-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -108,8 +108,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-3.2.0-<platform>.tar.gz
-cd moleculo-3.2.0-<platform>
+tar xzf moleculo-3.3.0-<platform>.tar.gz
+cd moleculo-3.3.0-<platform>
 ./moleculo --version
 ```
 
@@ -853,9 +853,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=3.2.0
-ARG SHA256_AMD64=91a15099f4371913ca6a4522c23dae969f7271672da5b2d93c9835c13142db88
-ARG SHA256_ARM64=c5f8a3183c9bbcdd9373e0b85851a13c75f3954b45169b27e356105df240df43
+ARG VERSION=3.3.0
+ARG SHA256_AMD64=d53ba73f28d57c910d2c9d2cee6ec7c53bdc6ab0932a5fe83d9ad8d61aa440cf
+ARG SHA256_ARM64=d476ef2cbd148a79c223cff30a4f8c876397952ceaf11e887a924da501fc446c
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -890,10 +890,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:3.2.0 .
+docker build -t moleculo:3.3.0 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:3.2.0
+  moleculo:3.3.0
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -902,8 +902,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 3.2.0: the build
-printed `moleculo-3.2.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 3.3.0: the build
+printed `moleculo-3.3.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 004-molecule index mounted and `--network none`, read *healthy* within
 8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -1180,8 +1180,11 @@ changes nothing — `[CH3:1]C(=O)O` answers what `CC(=O)O` answers. Arthor and
 ask in type `SMARTS`**, where `[NH3+]` is exactly three. ⚠ The exception is a
 radical written as one — `[CH3]`, `C[CH2]` — and a few atoms the valence
 model cannot show to be closed-shell (a metal, an anion of aluminium or tin):
-those keep the count they wrote, as before; the two references disagree with
-each other there.
+those keep the count they wrote; the two references disagree with each other
+there. The count is of the atom's own hydrogens, including one the stored
+molecule writes as an atom (`[OH]` finds `[H]OC`, from 3.3.0) and not a
+labelled one (`[OH]` does not find `[2H]OC`). A radical written with *no*
+hydrogen, `[C]C`, asks no count at all, as on Arthor.
 
 ```sh
 curl -G 'http://localhost:8080/dt/mydb/search' \
@@ -1923,7 +1926,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:3.2.0         # built from the Dockerfile above, in your registry
+    image: moleculo:3.3.0         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }

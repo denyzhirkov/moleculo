@@ -1,5 +1,42 @@
 # Changelog
 
+## 3.3.0 — 2026-12-06
+
+- **A radical's hydrogen count finds a hydrogen the stored molecule writes as
+  an atom.** A Substructure query asks no hydrogen count of an ordinary atom;
+  a radical written as one — `[OH]`, `[CH]`, `C[NH]` — keeps the count it
+  wrote. That count read the atom's implicit hydrogens only, so `[OH]` did not
+  find methanol stored as `[H]OC`. It now counts a hydrogen held as a lone,
+  unlabelled atom too. A labelled one is still not counted: `[OH]` does not
+  find `[2H]OC`, and `[CH3]` does not find a `CD3`.
+- **An atom's valence no longer wraps past 255.** The sum of an atom's bond
+  orders was kept in eight bits, so a carbon written with 256 single bonds
+  read as a valence of 0 and was accepted — as a query and as a stored
+  molecule — and `[CH2]` with 4 095 hydrogens drawn on it passed the check
+  that 300 fail. Both are refused now, by the valence rule that refuses five
+  bonds on a carbon. An element the valence rule does not cover — a metal —
+  is still accepted with any number of bonds, and its valence reads 255.
+- A radical written with **no** hydrogen, `[C]C`, still asks no count: on
+  World-Drugs that is Arthor's rows exactly on fifteen such queries, where a
+  count of zero would be an answer neither Arthor nor RDKit gives. And a
+  hydrogen drawn on silicon or a metal, `[Si]([H])[H]`, still asks "at least
+  two": on a public collection of 6.5 M building blocks that is Arthor's 52
+  rows, where "exactly two" is 22.
+
+### Answers moved
+
+- **A radical query, on rows that write a hydrogen as an atom.** `[OH]`,
+  `[CH]`, `C[NH]` and their drawn spellings now find such rows. None of our
+  three test collections nor ChEMBL writes one; PubChem writes an unlabelled
+  `[H]` on 6 430 of 124 469 489 rows, which is the most that can move.
+  On our hand-written labelled collections, 4 rows of 35 and 13 of 71.
+- **A molecule holding an atom with a bond-order sum past 255** was accepted
+  and is refused, at ingest and as a query, when the element has a valence
+  rule. None is known to exist.
+
+No index needs rebuilding. A shard built earlier that holds such an atom —
+none is known — keeps it.
+
 ## 3.2.0 — 2026-12-06
 
 - **A shard that cannot hold a match is not read.** Every index since format
