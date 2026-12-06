@@ -64,8 +64,8 @@ without it.
 
 ## Install
 
-**This README describes 3.1.1.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.1.1):
+**This README describes 3.2.0.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.2.0):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -93,7 +93,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-3.1.1-aarch64-apple-darwin.tar.gz: OK
+./moleculo-3.2.0-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -108,8 +108,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-3.1.1-<platform>.tar.gz
-cd moleculo-3.1.1-<platform>
+tar xzf moleculo-3.2.0-<platform>.tar.gz
+cd moleculo-3.2.0-<platform>
 ./moleculo --version
 ```
 
@@ -853,9 +853,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=3.1.1
-ARG SHA256_AMD64=70012b68381c50427188fef37bb80052319dd92b94d48f853d35faecec7a6427
-ARG SHA256_ARM64=3b1467bf2f28f71622e5154574437df483bc26143d11c3b1ae4303d4838e6210
+ARG VERSION=3.2.0
+ARG SHA256_AMD64=91a15099f4371913ca6a4522c23dae969f7271672da5b2d93c9835c13142db88
+ARG SHA256_ARM64=c5f8a3183c9bbcdd9373e0b85851a13c75f3954b45169b27e356105df240df43
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -890,10 +890,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:3.1.1 .
+docker build -t moleculo:3.2.0 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:3.1.1
+  moleculo:3.2.0
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -902,8 +902,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 3.1.1: the build
-printed `moleculo-3.1.1-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 3.2.0: the build
+printed `moleculo-3.2.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 004-molecule index mounted and `--network none`, read *healthy* within
 8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -954,7 +954,7 @@ as final. Nothing is silently truncated and called complete.
 | option | meaning |
 |---|---|
 | `--max-seconds N` | wall clock per search. `0` removes it. |
-| `--max-candidates N` | molecules per search. `0` removes it. Time is the bound that protects a server; a molecule count bounds work whose duration depends on the corpus. ⚠ Rounded up to a batch: a Substructure, SMARTS or Formula search reads whole batches in row order — 512 molecules at the default block size — and stops after the first batch that reaches `N`, so it verifies less than a batch past `N`, **the same molecules on every run and at every thread count** (from 3.1.0; before it the cut depended on thread scheduling, and the same search could finish complete on one run and be cut short on the next). The answer says how many it verified. |
+| `--max-candidates N` | molecules per search. `0` removes it. Time is the bound that protects a server; a molecule count bounds work whose duration depends on the corpus. ⚠ Rounded up to a batch: a Substructure, SMARTS or Formula search reads whole batches in row order — 512 molecules at the default block size — and stops after the first batch that reaches `N`, so it verifies less than a batch past `N`, **the same molecules on every run and at every thread count** (from 3.1.0; before it the cut depended on thread scheduling, and the same search could finish complete on one run and be cut short on the next). The answer says how many it verified. From 3.2.0 a shard the index shows cannot hold a match is not read: it spends none of `N`, and its molecules count as verified. |
 | `--max-concurrent-searches N` | searches running at once. Default one per core, since a scan already claims every core. |
 | `--max-queued-searches N` | arrivals that may wait for a slot. Default matches the pool. |
 | `--abandon-after-seconds N` | stops a search nobody has asked for in this long. Default 5; `0` never stops one. Not a bound on a search, so `--no-search-limit` leaves it alone. |
@@ -1253,7 +1253,7 @@ there — an end that carries two like substituents). ⚠ **Read Arthor's rows,
 not its count**: on a stereo query its `recordsFiltered` does not test which
 way the centre points — 212 for a query whose rows are 108.
 
-⚠ **Every substructure search scans: index format 4 has no screening index.**
+⚠ **A substructure search scans every shard it cannot rule out: index format 4 has no screening index.**
 A 1.x shard carried a small index of the path features its molecules hold, and
 since 0.16.0 a substructure search could use it to skip every row without a
 rare feature the query had to contain. On an 8 476 919-row PubChem shard it planned **one of the 56 corpus
@@ -1263,7 +1263,11 @@ shards measured (two PubChem, one ZINC20), so format 4 drops it. ⚠ **A fused
 ring was unscreenable by construction anyway** — naphthalene's short paths are
 the same runs of aromatic carbon as benzene's.
 Each shard still counts its features into its manifest: that is what explains
-an empty answer.
+an empty answer, and from 3.2.0 what lets a search **skip a whole shard** — when
+the query draws a path of elements that no molecule of the shard has, the shard
+is not read. That is rare on a large shard (none of the 56 corpus queries rules
+out any of PubChem's sixteen) and decisive when it happens: `[Pu]C(=O)c1ccccc1`
+over 124 427 347 molecules answers 0 in 0.07 s where a scan took 28 s.
 
 ### SMARTS — "this nitrogen, in this environment"
 
@@ -1919,7 +1923,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:3.1.1         # built from the Dockerfile above, in your registry
+    image: moleculo:3.2.0         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }

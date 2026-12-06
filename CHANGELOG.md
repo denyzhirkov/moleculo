@@ -1,5 +1,51 @@
 # Changelog
 
+## 3.2.0 — 2026-12-06
+
+- **A shard that cannot hold a match is not read.** Every index since format
+  4 records, per shard, which short paths of atoms occur in its molecules —
+  it is what an empty answer's explanation is read from. A Substructure or
+  SMARTS search now reads it first: when the query draws a path of elements
+  that no molecule of a shard has, that shard's answer is known to be nothing
+  and its molecules are not decoded. On the whole of PubChem (124 427 347
+  molecules, 16 shards, one laptop) `[Pu]C(=O)c1ccccc1` answered 0 after
+  28.2 s on 3.1.1 and answers 0 in 0.07 s; `C(=O)(O)C[Og]` 22.5 s and 0.06 s.
+- **It is narrow, and the figures say how narrow.** A shard of millions of
+  molecules lacks very little: against those sixteen shards, none of our 56
+  test queries and none of 94 PAINS patterns has a shard ruled out, and 2 of
+  3 004 whole drug molecules asked as queries do. What gains is the search
+  that was going to be empty for a reason the index already knew — a
+  mistyped or exotic element — and a database of small shards, such as one
+  grown by `index append`.
+- Nothing is skipped on a guess. A shard built before format 4, or whose
+  record of paths this version cannot read, is searched as before. Held on
+  every committed collection cut into shards of 96 molecules: 403 494 shard
+  searches were ruled out and each was then run anyway — none held a hit.
+  A query too intricate to work this out for cheaply is searched as before.
+
+### Answers moved
+
+Without `--max-candidates` and within `--max-seconds`, none: the rows found
+are the rows 3.1.1 finds.
+
+- **Under `--max-candidates N`** a shard that is ruled out spends none of the
+  bound, so the bound reaches further: a search that was cut short inside
+  shards holding no match can now be complete, or a floor that covers more.
+  Its molecules count as verified in the figure the answer reports — their
+  answer is known.
+- **Under `--max-seconds`** the same: time is not spent on such a shard, and
+  a search whose remaining shards are all ruled out is complete rather than a
+  floor.
+- **Rows the matcher gave up on** are counted only in shards that are read. A
+  molecule in a ruled-out shard is a non-match, not an undecided row, so that
+  warning can name fewer rows than before, never more.
+
+### Still true
+
+- A damaged file in a shard is found by a search that reads it. A search that
+  rules the shard out does not read it and does not report it.
+- A Formula or Similarity search reads every shard, as before.
+
 ## 3.1.1 — 2026-12-06
 
 The search page only; no search answers differently.
