@@ -64,8 +64,8 @@ without it.
 
 ## Install
 
-**This README describes 3.3.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.3.0):
+**This README describes 3.4.0.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.4.0):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -93,7 +93,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-3.3.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-3.4.0-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -108,8 +108,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-3.3.0-<platform>.tar.gz
-cd moleculo-3.3.0-<platform>
+tar xzf moleculo-3.4.0-<platform>.tar.gz
+cd moleculo-3.4.0-<platform>
 ./moleculo --version
 ```
 
@@ -853,9 +853,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=3.3.0
-ARG SHA256_AMD64=d53ba73f28d57c910d2c9d2cee6ec7c53bdc6ab0932a5fe83d9ad8d61aa440cf
-ARG SHA256_ARM64=d476ef2cbd148a79c223cff30a4f8c876397952ceaf11e887a924da501fc446c
+ARG VERSION=3.4.0
+ARG SHA256_AMD64=f00d9892449ef6b839ce89d1c379517e2e2068be317fbd6ebab78179caeffe8f
+ARG SHA256_ARM64=79e519847d33653f9c370a68d2eeaf74ad1ce9bfa564425f42305b7f6464f0de
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -890,10 +890,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:3.3.0 .
+docker build -t moleculo:3.4.0 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:3.3.0
+  moleculo:3.4.0
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -902,8 +902,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 3.3.0: the build
-printed `moleculo-3.3.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 3.4.0: the build
+printed `moleculo-3.4.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 004-molecule index mounted and `--network none`, read *healthy* within
 8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -954,7 +954,7 @@ as final. Nothing is silently truncated and called complete.
 | option | meaning |
 |---|---|
 | `--max-seconds N` | wall clock per search. `0` removes it. |
-| `--max-candidates N` | molecules per search. `0` removes it. Time is the bound that protects a server; a molecule count bounds work whose duration depends on the corpus. ⚠ Rounded up to a batch: a Substructure, SMARTS or Formula search reads whole batches in row order — 512 molecules at the default block size — and stops after the first batch that reaches `N`, so it verifies less than a batch past `N`, **the same molecules on every run and at every thread count** (from 3.1.0; before it the cut depended on thread scheduling, and the same search could finish complete on one run and be cut short on the next). The answer says how many it verified. From 3.2.0 a shard the index shows cannot hold a match is not read: it spends none of `N`, and its molecules count as verified. |
+| `--max-candidates N` | molecules per search — one bound for the whole search, however many databases it names (from 3.4.0; before it each database of a search was given the bound afresh). ⚠ Not across [parts](#a-database-on-more-than-one-machine): a coordinator scans nothing, so its own `--max-candidates` bounds nothing, and each part spends the bound it was started with. `0` removes it. Time is the bound that protects a server; a molecule count bounds work whose duration depends on the corpus. ⚠ Rounded up to a batch: a Substructure, SMARTS or Formula search reads whole batches in row order — 512 molecules at the default block size — and stops after the first batch that reaches `N`, so it verifies less than a batch past `N`, **the same molecules on every run and at every thread count** (from 3.1.0; before it the cut depended on thread scheduling, and the same search could finish complete on one run and be cut short on the next). The answer says how many it verified. From 3.2.0 a shard the index shows cannot hold a match is not read: it spends none of `N`, and its molecules count as verified. |
 | `--max-concurrent-searches N` | searches running at once. Default one per core, since a scan already claims every core. |
 | `--max-queued-searches N` | arrivals that may wait for a slot. Default matches the pool. |
 | `--abandon-after-seconds N` | stops a search nobody has asked for in this long. Default 5; `0` never stops one. Not a bound on a search, so `--no-search-limit` leaves it alone. |
@@ -1781,7 +1781,9 @@ What the coordinator does: forwards the request to every part at once over the
 same protocol you use, sums the counts, concatenates the rows in part order —
 or merges a similarity by score — and pages the result. Polling works as it
 does on one server: `hasMore` holds until every part has settled. A part's own
-`--max-seconds` bounds its search; the coordinator adds a connect timeout of
+`--max-seconds` and `--max-candidates` bound its search — the coordinator
+hands neither down, so a database of four parts may verify four times what
+one part is allowed; the coordinator adds a connect timeout of
 five seconds and a total timeout of its own deadline plus five.
 
 ⚠ **A similarity's ties can sit in a different order than one server gives
@@ -1926,7 +1928,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:3.3.0         # built from the Dockerfile above, in your registry
+    image: moleculo:3.4.0         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }

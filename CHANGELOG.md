@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.4.0 — 2026-12-06
+
+- **`--max-candidates` bounds one search, however many databases it names.**
+  The README has always said *molecules per search*; a search over several
+  databases was given the bound afresh for each. Over two databases under a
+  bound of 100, a search verified 1 024 molecules where one database
+  verifies 512. Now what the earlier databases spent is carried to the next,
+  and a database met with nothing left is not started — for Substructure,
+  SMARTS and Formula searches and for `/identity`.
+- **The warning and `verified` name the same figure.** For a search over
+  several databases the warning said *stopped after verifying 512 molecules*
+  beside a `verified` of 1 024: the sentence counted the last database, the
+  field all of them. The sentence is now written once, when the search ends,
+  from the field's figure.
+- **A database with no molecules is not one left unsearched.** A bound spent
+  exactly before an empty database no longer calls the answer a floor.
+- **Not across parts, and the README now says so.** A coordinator scans
+  nothing and hands no bound to its parts: its own `--max-candidates` bounds
+  nothing, and each part spends the bound it was started with, as before.
+
+### Answers moved
+
+Without `--max-candidates`, none. A search of one database, none.
+
+- **Under `--max-candidates N`, a search naming several databases** stops
+  when the bound is spent across them, so its count — a floor, and said to
+  be one — covers fewer molecules than it did: what one database was
+  allowed, not that times the number of databases. Databases are searched
+  in the order the request names them.
+
 ## 3.3.0 — 2026-12-06
 
 - **A radical's hydrogen count finds a hydrogen the stored molecule writes as
