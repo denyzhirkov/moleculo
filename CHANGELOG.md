@@ -1,5 +1,37 @@
 # Changelog
 
+## 3.5.0 — 2026-12-07
+
+- **`[HH]` as a Substructure query asks for a hydrogen atom.** Dihydrogen
+  written in one bracket was read as two hydrogen *counts* with no element —
+  "any atom holding one hydrogen" — and found nearly every molecule in a
+  collection: 2 963 of the 3 004 rows of World-Drugs. It is now the hydrogen
+  atom the string writes, as `[H]` is, with its mass and charge: `[2HH]`
+  finds the rows holding a deuterium atom. As type `SMARTS` the string is
+  still two counts, which is what SMARTS says and what `RDKit` reads.
+- **`serde_json` 1.0.151 → 1.0.157**, for the advisory RUSTSEC-2026-0649
+  published against it (a `RawValue` read from a map skips validation). This
+  server does not use `RawValue`, so no answer or request was exposed; the
+  release does not ship a version with an open advisory.
+
+### Answers moved
+
+Only for a Substructure query that writes a hydrogen atom holding a
+hydrogen: `[HH]`, `[2HH]`, `[HH+]` and the like. No other query moves.
+
+- **`[HH]`** finds the rows that hold a hydrogen as an atom — `[H][H]`,
+  `[2H]C(Cl)(Cl)Cl`, `[H+]`, a row written `[H]OC` — and no longer a row
+  that only counts one. World-Drugs 2 963 rows → 0, and the two other demo
+  collections 11 998 → 0 and 7 414 → 0: none of the three holds a hydrogen
+  atom. `Arthor` prepares the query as `[H]`; `RDKit`, reading it as a
+  molecule, finds the same rows except those that write an ordinary `[H]`,
+  which it removes on reading and this server keeps.
+- **`[2HH]`** found only a row written the same way and finds the rows
+  holding a deuterium atom, the 20 `RDKit` finds of 35 hand-written labelled
+  molecules.
+- **`[HH-]`** finds a hydride, `[H-]`, alone or in a salt, as `RDKit` does;
+  `[HH+]` finds only a row written so.
+
 ## 3.4.0 — 2026-12-06
 
 - **`--max-candidates` bounds one search, however many databases it names.**
