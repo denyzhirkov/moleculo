@@ -64,8 +64,8 @@ without it.
 
 ## Install
 
-**This README describes 3.5.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.5.0):
+**This README describes 3.6.0.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.6.0):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -93,7 +93,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-3.5.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-3.6.0-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -108,8 +108,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-3.5.0-<platform>.tar.gz
-cd moleculo-3.5.0-<platform>
+tar xzf moleculo-3.6.0-<platform>.tar.gz
+cd moleculo-3.6.0-<platform>
 ./moleculo --version
 ```
 
@@ -273,7 +273,7 @@ count](#choosing-the-shard-count-and-why-eight-is-not-always-the-answer).
 |---|---|
 | `--bits N` | similarity fingerprint width: any positive multiple of 64, 512 by default. Narrower costs recall, wider costs disk. Fixed at build time — it is a property of the index, not of a query. |
 | `--codec none\|zstd` | compress the record store, which holds your input lines. Default `zstd`. The molecule store is always LZ4: index format 4 fixes it. |
-| `--fp-codec` | the same, for the fingerprint column. ⚠ `--fp-codec none` is **6.6x the similarity throughput for about 26% more index** — measured, see below. |
+| `--fp-codec none\|zstd\|lz4` | the same, for the fingerprint column. Default `zstd`. ⚠ It is the similarity lever: `lz4` (from 3.6.0) read **twice as fast on one thread for about 9% more index**, `none` six times as fast for about half as much again — on 2 M PubChem molecules; the cost of `none` is a quarter on a heavier corpus. Measured, see below. ⚠ **An index built with `--fp-codec lz4` does not open in 3.5.0 or earlier**: they refuse it by name and serve the other databases. |
 | `--replace` | swap out a shard, or a database of shards, that is already there. Requires a higher `--generation`. A destination that is neither a database nor empty is refused with or without it, before anything is built. |
 | `--resume` | continue an interrupted or failed sharded build in its staging, `<name>.building`: a shard already sealed is skipped rather than rebuilt. A staging found without `--resume` is refused, never removed; one planned for another `--shards` or `--generation`, or a single build's staging, is refused by `--resume` too. With no staging, `--resume` over a published database of shards at the same generation repairs it in place — missing shards built, its manifest rewritten — and a server may see that part-way; a database already complete is a success that builds nothing; a `database.json` that no longer parses (empty or truncated, after a full disk) is repaired the same way when every shard present is sealed at that generation, while one of a version this binary does not know is refused. A staging is resumed only with its build plan, which it keeps until it is published; one without is refused, complete or not — and when it holds only shard directories, the refusal names the way on: move it back to `<name>` and `--resume` adopts it. A destination holding only `shard-NNNN` directories, at least one sealed, and no `database.json` — a `--shards` build of 2.19.0 or earlier killed in place — is held to the check below where it stands by `--resume`, then moved to `<name>.building` and continued there; if the check refuses, nothing is moved. Without `--resume` it is refused, naming the flag. It does not bypass the rerun check below, in the staging or in the database it repairs. ⚠ Only correct if the input file has not changed — a shard records how many molecules it holds, not which bytes it came from |
 | `--generation N` | index generation. Row identifiers are stable within one generation and only within one. |
@@ -468,6 +468,37 @@ default**; if similarity is what your deployment does all day, `--fp-codec none`
 is the one flag that matters — and on this corpus it costs a quarter more disk,
 not the half it costs on a lighter one, because the fingerprint column is a
 smaller share of a heavier index.
+
+**`lz4`, from 3.6.0, sits between the two.** The same LZ4 the molecule store
+is written in, read by the same decoder. Measured on the first 2 000 000 lines
+of PubChem (1 999 972 molecules built), three builds differing only in
+`--fp-codec`, one binary, five rounds with the order reversed every round:
+
+| | `zstd` (default) | `lz4` | `none` |
+|---|---:|---:|---:|
+| fingerprint column | 22.6 B/mol | 30.3 B/mol | 65.0 B/mol |
+| whole index | 82.9 B/mol | 90.6 B/mol (+9.2%) | 125.3 B/mol (+51.1%) |
+| similarity scan, one thread | 13.3–14.2 M/s | 29.0–29.6 M/s | 83.5–84.7 M/s |
+| similarity through the server, ten threads | 60–61 M/s | 80–90 M/s | 119–132 M/s |
+
+The one-thread row is the scan alone (`examples/similarity_scan`); the
+ten-thread row is the server's own `time` summed over 30 queries a round, on a
+collection small enough that what a query costs besides the scan is a large
+share of it — which is why `none` is six times `zstd` on one line and twice on
+the other. ⚠ A laptop in use, load average 7 to 40 while it ran: the ranges
+did not overlap, and the figures are an indication of the ratio, not of what
+your hardware does. The three indexes gave the same similarity answer, row
+for row. ⚠ Not measured: `lz4` on a collection past 2 M, or on x86-64.
+
+⚠ **An `lz4` index is for 3.6.0 and later.** 3.5.0 and every release before it
+refuse the database at startup and keep serving the others. The log says
+`unknown variant lz4` for a database of one shard; for one built with
+`--shards` it says only `every shard … is missing or unreadable`, which is
+this and does not name it. The default has not changed, so an index built without
+the flag is what it was before 3.6.0. ⚠ `index append` builds its new shard
+with the flags *it* is given, not the database's: appending to an `lz4`
+database without `--fp-codec lz4` adds a `zstd` shard, which serves — each
+shard names its own codec — at the default's speed.
 
 **Plan for the memory, and read the number carefully.** The build is out-of-core
 and its own allocation stays small — 186 MB on one thread at 124 M, and 849 MB
@@ -853,9 +884,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=3.5.0
-ARG SHA256_AMD64=bc23b250c6de5b8b24d30ade19703b5c4722f5378ff7005ee021de8e4b7419b8
-ARG SHA256_ARM64=cedf33595c61ec38e3a414038c58c14ef57f4f4e8193ad7c5a17a66e109b715a
+ARG VERSION=3.6.0
+ARG SHA256_AMD64=9a26e8543a13128eb89b0a584f951f111ad58cef34ed9cd7dee29d7d7fe9a247
+ARG SHA256_ARM64=f733ea9ab39c1f04ee1a5446269941ad99e83bf6927a80f38198b4fff4568e49
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -890,10 +921,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:3.5.0 .
+docker build -t moleculo:3.6.0 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:3.5.0
+  moleculo:3.6.0
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -902,8 +933,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 3.5.0: the build
-printed `moleculo-3.5.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 3.6.0: the build
+printed `moleculo-3.6.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 004-molecule index mounted and `--network none`, read *healthy* within
 8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -1710,17 +1741,23 @@ thing that tells you the collection searched is not the collection you asked
 about. A database whose every shard is gone is refused outright rather than
 served as an empty one.
 
-⚠ **On a database served from one machine, a similarity search and a negated
-search (`qopts=N`) over the shards that are left both answer `200`**, with the
-same warning, where [across parts](#a-database-on-more-than-one-machine) the
-same two are refused. On a two-shard database of 3 004 rows with shard 1
-missing, a similarity search answered `200` and ranked the 1 587 rows that
-remain, `recordsFiltered` and the histogram summing to 1 587; a negated
-benzene search answered `200` with 278 rows. That is inconsistent with the
-rule for parts, which refuses both, and with the reason
-[a similarity is not truncated](#search-limits): a ranking over some of a
-collection is not a ranking of it. It is known and is being fixed. Until then,
-**treat that warning on a similarity or a negated search as a refusal.**
+**That holds for every search type, a similarity and a negated search
+(`qopts=N`) included.** A similarity ranks and counts the shards that are
+served, and a negated search returns their exact complement, each under the
+same warning: the best match, or a row your query does not occur in, may be
+in the shard that is gone. Measured on World-Drugs built as two shards with
+shard 1 removed: the similarity answered `200` and scored the 1 587 molecules
+that remain of 3 004, benzene found 1 309 and its negation 278.
+
+⚠ [Across parts](#a-database-on-more-than-one-machine) the same two are
+refused, and the difference is deliberate (decided 2026-12-08; until then this
+section called it a defect). A part that does not answer is a moment — the
+same request asked twice would rank two different collections, and nothing
+would say which. A shard missing from a directory is a state: logged at
+startup, shown by `/dt/data`, counted out of `recordsTotal`, named in every
+answer. If your client must not show a ranking drawn from part of a
+collection, refuse on the warning; the server gives you what it has and says
+what it lacks.
 
 **A shard found damaged while searching is treated as a missing one.** An
 index opens without reading its stores end to end, so a damaged block in the
@@ -1802,14 +1839,18 @@ the part, `verified` says how much was covered, and the warning names it:
 "warning": "big: incomplete: 1 of 2 parts unavailable — two (http://two:8080): timeout: global"
 ```
 
-Two answers cannot be partial and are refused instead: a **similarity** (a
-ranking over some of the collection is not a ranking, `503`) and a **negated
-search** (the complement of a floor holds matching rows permanently, `400`).
-Measured with one of two parts down: the similarity read `503` with
+Two answers are refused instead of answered in part: a **similarity** (`503`)
+and a **negated search** (`400`). A part that does not answer is a moment — a
+timeout, a restart — so the same request asked twice would rank, or
+complement, two different collections, and nothing in `/dt/data` would say
+which. Measured with one of two parts down: the similarity read `503` with
 `big: a similarity over parts needs every part, and 1 of 2 are unavailable`,
-the negation `400` with `big: a negated search needs every part, …`. ⚠ A
-database on one machine with a shard missing answers both today; see
-[when a shard is missing](#when-a-shard-is-missing).
+the negation `400` with `big: a negated search needs every part, …`.
+
+⚠ **A database on one machine with a shard missing answers both, and that is
+deliberate.** There the loss is a state, not a moment: it is logged at
+startup, `/dt/data` shows it, `recordsTotal` falls with it and every answer
+carries the warning — see [when a shard is missing](#when-a-shard-is-missing).
 
 Warming, evicting, uploading and reload are done on each part, and the
 coordinator says so when asked. A request naming a database of parts beside
@@ -1928,7 +1969,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:3.5.0         # built from the Dockerfile above, in your registry
+    image: moleculo:3.6.0         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }

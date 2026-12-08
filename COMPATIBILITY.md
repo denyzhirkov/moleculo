@@ -74,6 +74,11 @@ is that **2.0 and later do not serve a 1.x index until it is converted** with
   did not move between rc.1 and 2.0.0. (Before rc.1, version 4 had never shipped, and
   its pre-release builds changed it without a new number; README § *Upgrading
   a 1.x index to 2.0* says what this build does with such a shard.)
+  ⚠ **The promise runs forward, not back.** From 3.6.0 `index build
+  --fp-codec lz4` writes a fingerprint column that 3.5.0 and earlier refuse
+  (by name for a database of one shard, as an unreadable shard otherwise); it is a format-4 shard with one codec value they do not know, the
+  one addition to version 4 since it froze, and nothing writes it unless
+  asked. An index built without the flag is the index 3.5.0 built.
 - ⚠ **Version 3, the format of every 1.x release, is not read.** A 2.x or 3.x
   release refuses a version-3 shard by name, and `moleculo index migrate` converts it.
   A version-2 index, built before 0.8.0, is refused as an unknown version and

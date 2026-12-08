@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.6.0 — 2026-12-08
+
+- **`index build --fp-codec lz4`: a fingerprint column that reads twice as
+  fast as the default for about 9% more index.** A similarity search reads
+  every fingerprint, and under the default `zstd` most of that is
+  decompression. `lz4` is the LZ4 the molecule store is already written in.
+  Measured on 1 999 972 PubChem molecules, three builds differing only in the
+  flag: the scan on one thread 13.3–14.2 M molecules/s under `zstd`,
+  29.0–29.6 under `lz4`, 83.5–84.7 under `none`; through the server on ten
+  threads 60–61, 80–90 and 119–132; the index 82.9, 90.6 and 125.3 bytes a
+  molecule. The three give the same answers. A laptop in use — read the
+  ratios, and measure your own.
+- ⚠ **An index built with `--fp-codec lz4` does not open in 3.5.0 or
+  earlier.** They refuse that database at startup and serve the rest. A
+  database of one shard is refused naming the codec (`unknown variant lz4`);
+  one built with `--shards` is refused as `every shard … is missing or
+  unreadable`, which does not say why. **The default is unchanged** (`zstd`), so nothing built
+  without the flag is affected, and no existing index needs anything done.
+  This is the one addition to index format 4 since it froze;
+  `INDEX-FORMAT.md` specifies it and `COMPATIBILITY.md` says what the
+  promise is.
+- The record store takes no `lz4`: `--codec` stays `none` or `zstd`.
+- What stays open: `lz4` was not measured on a collection past 2 M
+  molecules or on x86-64, and uncompressed fingerprints are still three
+  times faster than it on one thread.
+
 ## 3.5.0 — 2026-12-07
 
 - **`[HH]` as a Substructure query asks for a hydrogen atom.** Dihydrogen

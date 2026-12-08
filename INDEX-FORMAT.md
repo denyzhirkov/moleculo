@@ -12,7 +12,7 @@ the **feature statistics** in the manifest count, are named below and not
 derived — those are the search engine. The bytes that hold them are specified;
 how they were computed is not.
 
-**Version 4 is the format of moleculo 2.0, and it is frozen from 2.0.0-rc.1 on**: a change to it after that is a new version, not an edit to this one. It replaces version 3, the format of every 1.x release, which is
+**Version 4 is the format of moleculo 2.0, and it is frozen from 2.0.0-rc.1 on**: a change to it after that is a new version, not an edit to this one. ⚠ **One addition since, in 3.6.0, and it is opt-in: `fingerprint_codec` may be `"lz4"`** ([Fingerprints](#fingerprints-fpcol-fpoff-fpsum)). Nothing a default build writes changed, and a reader written against the earlier text refuses such a shard by the rule it already had — a codec name it does not know — which is what moleculo before 3.6.0 does. It replaces version 3, the format of every 1.x release, which is
 frozen and remains documented here: [Version 3](#version-3) at the end says
 what it differs in, because a v3 index is still something you may need to read
 — to convert it, or to get your records out of it. A future version will change
@@ -63,7 +63,7 @@ mydb/
     smi.blk       smi.off          the input records, and block offsets
     smi.sum                        per-block CRC-32C of smi.blk — only when it is stored raw
     fp.col        fp.off           fingerprints, and block offsets
-    fp.sum                         per-block CRC-32C of fp.col — only when it is stored raw
+    fp.sum                         per-block CRC-32C of fp.col — only when it is stored raw (codec "none")
     popcount.col  popcount.sum     per-row fingerprint popcounts, and their per-block CRC-32C
     deleted.roar                   the deletion bitmap
   shard-0001/
@@ -72,7 +72,7 @@ mydb/
 
 That is every file a v4 shard contains. A build writes all of them except
 `smi.sum`, which exists exactly when the manifest's `record_codec` is `"none"`,
-and `fp.sum`, which exists exactly when its `fingerprint_codec` is. What
+and `fp.sum`, which exists exactly when its `fingerprint_codec` is `"none"`. What
 moleculo does when one of the fingerprint files is absent is in
 [Fingerprints](#fingerprints-fpcol-fpoff-fpsum).
 
@@ -159,7 +159,7 @@ honour:
 | `molecule_codec` | string | codec of `mol.pack`. `"lz4hc-9"` is the only value. **Refuse any other, and refuse its absence** |
 | `perception` | string | which models produced what `mol.pack` froze at build — see below |
 | `fingerprint_bits` | `u32` | fingerprint width in bits; a multiple of 64. `0` means the shard has no fingerprints |
-| `fingerprint_codec` | `"none"` \| `"zstd"` | codec of `fp.col`. Absent means `"none"` |
+| `fingerprint_codec` | `"none"` \| `"zstd"` \| `"lz4"` | codec of `fp.col`. Absent means `"none"`. `"lz4"` is written from 3.6.0, by `--fp-codec lz4` only; **`record_codec` is never `"lz4"`, and a manifest that says so is refused**. ⚠ A reader that does not know a codec name refuses the shard — moleculo before 3.6.0 refuses one whose `fingerprint_codec` is `"lz4"` |
 | `fingerprint_block_molecules` | `u32` | rows per block of `fp.col`, and of the blocks `fp.sum` and `popcount.sum` checksum. 1 024 by default. **Absent or `0` means "use `block_molecules`"** |
 | `builder` | string | what wrote the shard, e.g. `moleculo-index 2.0.0`. **Informational**: it is the crate's version, which a release moves, and a reader must not check it against the format version or refuse a value it has not seen |
 | `features` | array of string | additive flags; see below |
@@ -565,7 +565,7 @@ shard's `fingerprint_bits` is never 0. What moleculo does with what it finds:
   when the field is absent — `fp.sum` must be beside it, **whatever
   `fingerprint_bits` says**, and the shard is refused without it; whenever
   `popcount.col` is present, `popcount.sum` must be;
-- an `fp.sum` beside a zstd `fp.col` is ignored;
+- an `fp.sum` beside a zstd or lz4 `fp.col` is ignored;
 - ⚠ when `fingerprint_bits` is not 0 and `fingerprint_algorithm` is 1, the
   column must open and cover every row, or the shard is refused — a damaged
   shard, not a shard without similarity. Under any other algorithm moleculo does
@@ -581,10 +581,23 @@ which bit is the fingerprint algorithm's and is not specified here.
 **How it is checked depends on its codec:**
 
 - under `"zstd"` — the default — by the frame checksum, and there is no `fp.sum`;
+- under `"lz4"`, by the CRC-32C in each block's own header (below), and there
+  is no `fp.sum`;
 - under `"none"`, by **`fp.sum`**: a 64-byte header of kind 9, then one CRC-32C
   `u32` little-endian per `fp.col` block, in block order, over that block's
   **stored bytes as `fp.off` places them**. It holds exactly one per block. A raw
   `fp.col` without `fp.sum` beside it is refused, never read unchecked.
+
+**Under `"lz4"` a stored block is framed as a `mol.pack` block is**
+([A stored block](#a-stored-block)): `raw_len` as a `u32` little-endian, the
+CRC-32C of the compressed bytes as a `u32` little-endian, then one **LZ4
+block** (not an LZ4 frame) that decompresses to exactly `raw_len` bytes — the
+block of LEB128-framed rows. Check the CRC before believing `raw_len`; refuse
+a `raw_len` above `fp.col`'s bound ([zstd blocks](#zstd-blocks), the same
+figure); a block shorter than its eight-byte header, a CRC that does not
+match, or a block that decompresses to any other length, is damage. The
+builder compresses at LZ4 HC level 9, which is how the bytes were chosen and
+not how they are read. An `fp.sum` beside an lz4 `fp.col` is ignored.
 
 ---
 
@@ -884,7 +897,8 @@ A file of either kind in a shard is not part of version 4.
 4. **Verify every checksum, before using what it covers**: the header CRC of
    every `*.off` and of `deleted.roar`; `mol.pack`'s CRC over each compressed
    block; `smi.sum` over each raw `smi.blk` block; `fp.sum` over each raw
-   `fp.col` block; `popcount.sum` over each block of popcounts; and the content
+   `fp.col` block; the header CRC of each lz4 `fp.col` block;
+   `popcount.sum` over each block of popcounts; and the content
    checksum of every zstd frame — refusing a frame that does not carry one. A
    missing `smi.sum` (raw `smi.blk`), `fp.sum` (raw `fp.col`) or `popcount.sum`
    is a refusal, not a reason to skip the check. Verify a block each time it is
@@ -942,6 +956,8 @@ for each shard id, ascending:
         split its records; check the count and that nothing trails them
     for each fp.col block (fingerprint_block_molecules rows each):
         zstd: as smi.blk, bounded by the fp.col figure
+        lz4:  as a mol.pack block: check its CRC, LZ4-decompress it to raw_len,
+              which the fp.col figure bounds
         raw:  check it against fp.sum (which must exist)
         split its rows; each must be fingerprint_bits / 8 bytes
     for each fingerprint block of popcount.col:
