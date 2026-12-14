@@ -1,5 +1,67 @@
 # Changelog
 
+## 3.7.0 — 2026-12-14
+
+- **A double bond whose two ends differ only in stereochemistry is heard.**
+  When the two substituents at one end of a double bond were the same by the
+  graph alone — two arms of one tropane, the two sides of a meso piperidinone
+  oxime — the identity key dropped the bond's `/` and `\` marks, so the E and
+  the Z isomer, which are different compounds, shared one key. The marks are
+  now read when the arms differ in their own stereochemistry, by the rule
+  `RDKit` applies (a centre is labelled once its neighbours differ, a bond
+  once each end's two substituents differ, and the labels are folded back
+  until nothing moves), run on this program's symmetry classes. An
+  `/identity` lookup of such a molecule now separates E from Z.
+- **The editor reads the same bonds.** A drawing of such a bond used to be
+  read as stating no geometry; it is read now, to a fixed point, so the
+  SMILES the editor writes is the isomer drawn. Against `RDKit`'s own drawings of 20 000 ChEMBL
+  molecules the reading that states less than `RDKit` fell from 58 to 44 and
+  the one that states a wrong isomer stayed at 0.
+- Search is unchanged: with `G` it already told these isomers apart, as
+  `RDKit` does with chirality on.
+- **No rebuild.** An identity key is computed from the stored record at query
+  time and is not stored in the index.
+
+### Answers moved
+
+Only for a molecule holding a marked double bond whose end carries two
+substituents the graph cannot tell apart and stereochemistry can. No search
+hit set moved on any corpus run, and no golden was re-recorded.
+
+- **The identity key of 221 of 2 897 819 ChEMBL molecules**, all of them in
+  the class and no other row: 222 such bonds (128 `C=N`, 94 `C=C`, none in a
+  ring), which `RDKit` 2026.03.5, reading stereochemistry as it does by
+  default, reads as E/Z in all 222. 23 keys split into 46 and none merged —
+  22 tropane or granatane alkylidenes, meso oximes and bis-oximes among
+  them, and one vitamin-D-type triene; the distinct keys counted 2 778 297
+  and now 2 778 320, the refusal marker among them. 13 rows are refused at
+  parse before and after, and no row has lost its key.
+- **A key outside the class does not move.** 5 000 ChEMBL molecules in 39 993
+  spellings (523 with slashes, 1 457 with `@`): no molecule has more than one
+  key, before or after, and none moved.
+- **The class itself, spelled out.** 444 isomers (the 222 bonds and each
+  flipped) in 24 spellings each, 10 656 strings: one key per isomer, E and Z
+  different on 222 of 222 where they were equal on 222 of 222, and `RDKit`'s
+  canonical isomeric SMILES differs on 222 of 222.
+
+What stays open:
+
+- ChEMBL holds no marked bond whose two arms are the same *including*
+  stereochemistry, so "true symmetry stays unheard" rests on hand-written
+  and enumerated molecules, not on a population.
+- ⚠ Two spellings of *contradictory* marks at one atom (`C/C=C(/[C@@H](C)O)/[C@H](C)O`
+  and the same with the arms swapped) now give two keys where `RDKit` reads
+  no E/Z at all. The same already held for an ordinary bond
+  (`C/C=C(/F)/Cl` against `C/C=C(/Cl)/F`); it is a defect of the reader, and
+  is filed as `hzfhyf`.
+- Near the canonical search's work budget a molecule that had a key can now
+  have none (two arms of 650 to 700 carbons; 500 still has one). ChEMBL holds
+  no such row.
+- Arms that differ only in a ring's para stereochemistry (cis- against
+  trans-4-methylcyclohexyl) stay silent here and in `RDKit`.
+- `RDKit` ranks by CIP and this program by symmetry class. No population
+  showed them separating atoms differently, and none was built to.
+
 ## 3.6.0 — 2026-12-08
 
 - **`index build --fp-codec lz4`: a fingerprint column that reads twice as
