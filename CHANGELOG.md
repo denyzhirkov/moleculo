@@ -1,5 +1,97 @@
 # Changelog
 
+## 3.8.0 — 2026-12-21
+
+- **A double bond whose `/` and `\` marks contradict each other states no
+  geometry.** `F/C(\Cl)=C/F` puts both substituents of one carbon on the same
+  side of the bond; the reader used to take the lower-numbered mark's word and
+  read a configuration, so two spellings of one such string
+  (`C/C=C(/F)/Cl` against `C/C=C(/Cl)/F`) gave two identity keys. `RDKit`
+  2026.03.5 logs *Conflicting single bond directions* and reads no E/Z on that
+  bond, and so does this program now — by `RDKit`'s own condition (both ends
+  marked and one end's two marks agree), not a wider one. A neighbouring
+  double bond that shares a mark keeps its own configuration, as there
+  (`F/C=C/C(\F)=C/F`: the first bond E, the second unstated). The identity
+  key, the matcher, the hydrogen fold, the editor and `fmt=sdf` all follow;
+  `fmt=sdf` writes such a bond as *either*, the crossed bond, as `RDKit`'s
+  molfile does.
+- **A SMILES query is a molecule, so its contradicted bond asks nothing.** A
+  SMARTS keeps the first mark's word at each end, which is what `RDKit`'s
+  `MolFromSmarts` does, run on the cases.
+- **A ring closure marked at both digits takes the closing digit's mark.**
+  `F/C=C/1.F/1` was read E and is read Z, as `RDKit` reads it. A closure
+  marked at one digit, and a pair of marks that differ, read as before.
+- **A canonical SMILES holds a contradicted bond silent** and writes no
+  contradiction where it can, so one molecule gives one string there too.
+- **No rebuild.** An index stores each bond's mark as written and reads the
+  geometry from it at query time, so a shard built from a contradicted string
+  is read by the new rule at once. The one exception is a closure marked at
+  both digits, whose stored mark was chosen by the old rule when the shard was
+  built; ChEMBL and the 10 million PubChem rows hold none.
+
+### Answers moved
+
+Only for a molecule holding a double bond whose marks contradict each other,
+or a ring closure marked at both digits. No search hit set moved on any corpus
+run and no golden was re-recorded.
+
+- **ChEMBL, 2 897 819 molecules: no identity key moved** (the file is
+  byte-identical; 13 rows are refused at parse before and after). ⚠ That is a
+  zero over a population holding no case: ChEMBL holds no contradicted bond by
+  `RDKit`'s condition and no closure marked at both digits.
+- **PubChem, 124 469 489 rows: 811 contradicted bonds in 806 rows read as a
+  geometry before, none now.** `RDKit` reads no stereo on any of the 811
+  (644 with the warning, 167 silent). 628 of the 806 changed identity key; none
+  lost its key, none split, and one pair merged, two rows `RDKit` also reads
+  as one molecule. Of the 806, 118 gave a key that depended on the spelling;
+  one does now, by a different mechanism that was not traced.
+- **Rows that must not move did not.** 5 994 marked PubChem rows without a
+  contradiction and 13 198 contradicted at one end only: 0 moved.
+- **Against `RDKit`, per bond.** 40 000 and 30 000 random marked strings: no
+  disagreement introduced and 2 122 bonds fixed. 100 000 strings with ring
+  closures, about 106 000 double bonds: 0 disagreements, 160 fixed, none
+  worse. 893 contradicted molecules in 2 to 6 spellings each: one key each,
+  where the previous release gave more than one on 616. Molfile bond blocks
+  equal `RDKit`'s; every SMILES-query row of 728 query and target pairs under
+  `G` agrees.
+- **The ring closure.** No row is marked at both digits in either corpus; the
+  95 119 PubChem rows with a marked closure carry all 242 415 marks at the
+  opening digit only, so the rule moves nothing there.
+
+What stays open:
+
+- 83 of the 806 PubChem canonical strings still carry a contradiction: the bond
+  lies where stated neighbours force a mark at both of its ends, and no SMILES
+  can leave it unstated. The writer falls back to the stored marks, so that
+  *string* depends on the spelling; the key does not. `RDKit`'s writer writes
+  such a molecule as a different one.
+- A molecule whose only contradicted bond is in a ring smaller than 8 keeps
+  its stored marks in the canonical string (150 of 893 random contradicted
+  molecules change string under a mark flip, all of this class; the keys are
+  equal on all 893).
+- A contradicted bond beside a marked explicit hydrogen is written as stored,
+  and the hydrogen fold gives some contradicted molecules with an `[H]` their
+  own key (`C(\CC)=C([H])\C(/CC)=C\C=C` against the implicit-hydrogen
+  spelling, which `RDKit` writes as one). Filed as `t5y6hp`. No marked
+  hydrogen appears in ChEMBL or in 10 million PubChem rows.
+- A double bond in a ring smaller than 8 is read for geometry by the matcher
+  and `fmt=sdf` and by `RDKit` not at all (36 bonds among the 806 rows); the
+  identity key hears neither.
+- The SMARTS reader ignores marks on ring-closure digits: `F/C=C/1.F/1` as a
+  SMARTS asks nothing where `RDKit` asks Z. Older than this release, filed as
+  `t5y6hp`.
+- `C/C(=C)/N` and `C\C(=C)\N` are one key and two canonical strings. Older
+  than this release, filed as `p3dtet`.
+- `RDKit`'s legacy ranking ignores charge, so it treats an `N` arm and an `[N+]`
+  arm as like ends (`F/C=C1/N2C[N+]1C2` reads no geometry there); this program
+  tells them apart: 2 bonds in a 49 724-string fuzz.
+- One of the 806 rows has no canonical string within the work budget, as
+  before.
+- Speed was not measured. The check for a contradiction runs wherever a
+  double bond's geometry is asked; the comparison against 3.7.0 gave no
+  verdict on any of its 20 benchmarks on a laptop in use, and none of them
+  asks a geometry.
+
 ## 3.7.0 — 2026-12-14
 
 - **A double bond whose two ends differ only in stereochemistry is heard.**

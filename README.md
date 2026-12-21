@@ -64,8 +64,8 @@ without it.
 
 ## Install
 
-**This README describes 3.7.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.7.0):
+**This README describes 3.8.0.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.8.0):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -93,7 +93,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-3.7.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-3.8.0-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -108,8 +108,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-3.7.0-<platform>.tar.gz
-cd moleculo-3.7.0-<platform>
+tar xzf moleculo-3.8.0-<platform>.tar.gz
+cd moleculo-3.8.0-<platform>
 ./moleculo --version
 ```
 
@@ -884,9 +884,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=3.7.0
-ARG SHA256_AMD64=be05d9c674a7729304f2abfce6eaf71ceee16354628a48e51dbd9a1de1c90a7c
-ARG SHA256_ARM64=763d7dec570d8486090e282af75975f0d84ab06b57731443319a7429d37c19d4
+ARG VERSION=3.8.0
+ARG SHA256_AMD64=6b9295502955655c91268cce55483e49b90aadceda141775657e33dd2aa8bbc1
+ARG SHA256_ARM64=105d948b5435e76c2017e5d2e1dfc63fe09b2e4e7904b38c4f0807e96110391f
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -921,10 +921,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:3.7.0 .
+docker build -t moleculo:3.8.0 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:3.7.0
+  moleculo:3.8.0
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -933,8 +933,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 3.7.0: the build
-printed `moleculo-3.7.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 3.8.0: the build
+printed `moleculo-3.8.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 004-molecule index mounted and `--network none`, read *healthy* within
 8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -1197,6 +1197,13 @@ two arms of one end the same by their atoms and bonds, different in a centre
 or a bond further along — is part of the key: the E and the Z isomer of a
 tropane alkylidene or a meso oxime are two keys, as two compounds are. It
 moved 221 of 2 897 819 ChEMBL molecules and nothing else.
+
+From 3.8.0 a double bond whose `/` and `\` marks contradict each other
+(`F/C(\Cl)=C/F`, both substituents of one carbon on the same side) states no
+geometry, as in RDKit, and so is not part of the key: two spellings of such a
+molecule give one key (the changelog names the explicit-hydrogen
+exception). It moved no ChEMBL molecule and 628 of the 806 PubChem
+rows that held one.
 
 ⚠ **It answers and never acts** — nothing is deduplicated, merged or deleted.
 See [Known limitations](#known-limitations) for the two things to know before
@@ -1975,7 +1982,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:3.7.0         # built from the Dockerfile above, in your registry
+    image: moleculo:3.8.0         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }
@@ -2150,7 +2157,9 @@ with a query feature is searched — or under `G`; as a structure query either
 isomer matches, while a wedge binds in both ([the default](#stereo-by-default)).
 Only bonds with a cis and a trans to tell apart are read: not one in a ring of
 seven atoms or fewer, nor one with two like substituents on an end (since
-3.7.0 two arms that differ only in their own stereochemistry are not alike). Checked the
+3.7.0 two arms that differ only in their own stereochemistry are not alike;
+since 3.8.0 a SMILES whose marks contradict each other on one bond reads that
+bond as stating none). Checked the
 same way as the wedges: of 20 000 ChEMBL molecules with a marked double bond,
 drawn by RDKit, 19 948 read as the molecule RDKit reads from its own drawing,
 52 with something left unstated (36 of them a wedge, as above), and none as a
@@ -2505,8 +2514,11 @@ Everything else on the list does something this does not.
   - **Arthor has not been compared with 2.0**, on time to the first page or
     on exhaustive throughput: the table under [Arthor](#arthor--the-wire-compatibility-target-and-the-speed-yardstick)
     is 1.x on format 3. The comparison was owed before 2.0.0; the public
-    instance has not answered since 2026-11-09, and 2.0.0 shipped without it
-    by the owner's decision rather than wait on a server nobody here runs.
+    instance was silent from 2026-11-09 and 2.0.0 shipped without it by the
+    owner's decision rather than wait on a server nobody here runs. It
+    answered a vocabulary probe on 2026-12-21 (26 of 26 requests), so it is
+    reachable again; no timing was taken against it, and the comparison is
+    still not made.
   - **Format 4's build time** has not been measured at scale — not at 124 M,
     let alone at a billion.
   - **Format 4's size** has been measured only on 1 000 000-row samples.
