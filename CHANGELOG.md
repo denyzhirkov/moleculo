@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.8.1 — 2026-12-22
+
+The command line only; no search answers differently, and nothing needs
+rebuilding.
+
+- **`index inspect` on a sharded database describes it.** Given the directory
+  that holds `database.json` and `shard-NNNN`, it answered `cannot open shard:
+  No such file or directory` and the usage text — in every version that could
+  build such a database — because it looked only for a shard. It now prints a
+  line for each shard the manifest names (molecules, live, deleted, format
+  version, bytes, builder), the totals and the bytes per molecule. A shard
+  named and not on disk reads `MISSING`; one the reader refuses, or one of
+  another generation than the database's, which a server leaves out, reads
+  `REFUSED` with the reason; a shard whose derived slices do not cover every
+  row reads `SHORT`. Any of the three exits non-zero, after the whole table,
+  and so does a manifest that names no shard; the bytes per molecule are then
+  not printed, because the bytes are of every shard on disk and the rows only
+  of those that opened, and the table says so.
+  A `database.json` that cannot be read is said in one line, without the
+  usage text. `index inspect <database>/shard-NNNN` describes one shard in
+  full, as before.
+
 ## 3.8.0 — 2026-12-21
 
 - **A double bond whose `/` and `\` marks contradict each other states no

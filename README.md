@@ -64,8 +64,8 @@ without it.
 
 ## Install
 
-**This README describes 3.8.0.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.8.0):
+**This README describes 3.8.1.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.8.1):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -93,7 +93,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-3.8.0-aarch64-apple-darwin.tar.gz: OK
+./moleculo-3.8.1-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -108,8 +108,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-3.8.0-<platform>.tar.gz
-cd moleculo-3.8.0-<platform>
+tar xzf moleculo-3.8.1-<platform>.tar.gz
+cd moleculo-3.8.1-<platform>
 ./moleculo --version
 ```
 
@@ -262,8 +262,20 @@ concurrently and searched as one database:
 
 ```sh
 moleculo index build big.smi ./indexes/big --shards 8 --generation 1
-moleculo index inspect ./indexes/big/shard-0000
+moleculo index inspect ./indexes/big              # a line a shard, and the totals
+moleculo index inspect ./indexes/big/shard-0000   # one shard in full
 ```
+
+On the database directory `inspect` prints, for every shard `database.json`
+names, its molecules, live and deleted rows, format version, size and builder,
+then the totals and the bytes per molecule. A shard that is named and not on
+disk reads `MISSING`; one the reader will not open, or one built in another
+generation than the database — which a server leaves out — reads `REFUSED`
+with the reason; one whose derived files do not cover every row reads `SHORT`.
+Any of the three makes the command exit non-zero after the whole table is
+printed, and the bytes per molecule are then not printed, since the bytes and
+the molecules would be of different shards. Before 3.8.1 that path answered only `cannot open shard: No such file
+or directory`.
 
 Past a few hundred million, the shard count matters more than that and eight is
 the wrong answer — see [choosing the shard
@@ -884,9 +896,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=3.8.0
-ARG SHA256_AMD64=6b9295502955655c91268cce55483e49b90aadceda141775657e33dd2aa8bbc1
-ARG SHA256_ARM64=105d948b5435e76c2017e5d2e1dfc63fe09b2e4e7904b38c4f0807e96110391f
+ARG VERSION=3.8.1
+ARG SHA256_AMD64=b32a74af3f7ac779c76ba33706a299c250c12631b7e7559a963431e6569cb66f
+ARG SHA256_ARM64=e3e593eaf167dbd1c3d00e2f707ffe8b21be64ad50ee14ce24cd1e4c563dcb1d
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -921,10 +933,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:3.8.0 .
+docker build -t moleculo:3.8.1 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:3.8.0
+  moleculo:3.8.1
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -933,8 +945,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 3.8.0: the build
-printed `moleculo-3.8.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 3.8.1: the build
+printed `moleculo-3.8.1-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 004-molecule index mounted and `--network none`, read *healthy* within
 8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -1982,7 +1994,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:3.8.0         # built from the Dockerfile above, in your registry
+    image: moleculo:3.8.1         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }
