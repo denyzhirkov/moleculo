@@ -1,5 +1,51 @@
 # Changelog
 
+## 3.10.0 — 2026-12-24
+
+- **A nitrate is the identity of nitric acid, and a perchlorate of perchloric
+  acid.** Taking the charges off a molecule leaves a negative atom beside a
+  positive one alone, because a nitro group is a structure and not a
+  protonation state. That rule also left every oxygen of a nitrate, chlorate,
+  bromate, chlorite or perchlorate charged, so `/identity` for nitric acid did
+  not find sodium nitrate. An oxo-anion now keeps as many negative oxygens as
+  its centre balances and the rest take a hydrogen, which is what `RDKit`'s
+  `Uncharger` does.
+- **An atom at −2 is left as written.** An oxide or a sulfide was raised by
+  one charge and one hydrogen, to a hydroxide nobody wrote. `RDKit` takes off
+  only a charge of −1, and so does this now: the parent of sodium sulfide is
+  `[S-2]`.
+
+### Answers moved
+
+The charge parent and identity key of the molecules below, and nothing else:
+no search hit set, no rebuild — an index built by 3.9.0 answers with the new
+parents, because a candidate's key is computed when it is asked for.
+
+- All 2 897 819 ChEMBL rows, charge parent before and after: **21 moved** —
+  10 nitrates, 3 perchlorates, 2 chlorates, 2 chlorites, 2 bromates, one
+  metaphosphate and one sulfide. In each the anion is the whole parent; 624
+  other rows hold such an anion as a counter-ion that is set aside, and did
+  not move.
+- Against `RDKit` 2026.03.5's `ChargeParent`: all 21 disagreed and all 21
+  agree. On the 80 hand-written metal salts, 63 agreed and 70 do.
+
+### Still true
+
+- When the negative atoms round one centre differ — an oxygen and a sulfur on
+  one nitrogen — the lighter keeps its charge here, whatever the spelling.
+  `RDKit`'s answer follows the spelling, so the two agree on some and not on
+  others. No ChEMBL row among the 21 holds such a centre.
+- Two older differences from `RDKit`'s `Uncharger` are untouched: against a
+  permanent cation a carboxylate gives up its charge before a thiolate where
+  `RDKit` keeps the carboxylate, and an ammonium loses its hydrogen beside an
+  atom at −2 where `RDKit` leaves both. There are others of the kind — a
+  record with more permanent positive charge than negatives, a borate beside
+  another anion — and none is new.
+- One permanent cation against more than about a hundred oxo-anion centres in
+  one molecule: no oxygen is protonated, and `/identity` answers
+  `complete: false` as it did.
+- Sodium oxide and sodium hydroxide are not one identity, and were not before.
+
 ## 3.9.0 — 2026-12-24
 
 - **The tautomer count on an empty answer is the molecule's, not the
