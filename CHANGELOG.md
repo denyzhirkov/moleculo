@@ -1,5 +1,45 @@
 # Changelog
 
+## 3.11.0 — 2026-12-25
+
+- **A chiral mark that states nothing no longer makes two compounds of one.** A
+  mark on a ring atom with two like neighbours was part of the identity key
+  whenever the molecule held any other stereo mark, so two records of one
+  compound, one with the mark and one without, were two compounds to
+  `/identity`. Now a mark is left out when a symmetry of the molecule turns its
+  atom over and leaves every other mark as it was. Ring cis and trans, and
+  spiro centres such as SPINOL's, stay.
+- **Asking that is part of the budget of an answer.** The work spent on
+  deciding which marks state nothing was not counted towards the limit of a
+  tautomer report.
+- **The structure editor** writes the canonical SMILES of more drawings (264
+  of 29 405 marked ChEMBL molecules are too symmetric for it, 1 092 were), and
+  draws no wedge on an atom whose mark states nothing. A query opened from
+  text loses the mark with it, so it finds rows it did not: those that leave
+  the atom unmarked.
+
+### Answers moved
+
+Identity keys, and a few tautomer reports. No search result, no rebuild — a
+key is computed when it is asked for.
+
+- ChEMBL, all 864 267 rows with a chiral mark: **511 keys moved**, none lost.
+  In each the mark was proved redundant by a second program. Six groups of
+  rows, arterolane and its relatives, were written with and without such a
+  mark and are one compound each now.
+- `tautomerForms`, on 6 000 ChEMBL molecules with a mark: 2 moved, both at the
+  limit — 64 forms became 64 as a floor, and a floor of 45 one of 44.
+- Against RDKit 2026.03.5, on 20 000 ChEMBL molecules with a mark on every atom
+  that could hold one: 3 069 marks kept here and dropped there before, 12 now.
+
+### Still true
+
+- Marks that only mean something together all stay: the bridgeheads of small
+  cages, where RDKit drops them, and three marks round a cyclopropane.
+- Two isomers that differ by an axis across a ring — a 4-substituted
+  cyclohexylidene and its mirror image — have one key, as they have one string
+  in RDKit.
+
 ## 3.10.0 — 2026-12-24
 
 - **A nitrate is the identity of nitric acid, and a perchlorate of perchloric
