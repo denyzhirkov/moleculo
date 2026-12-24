@@ -64,8 +64,8 @@ without it.
 
 ## Install
 
-**This README describes 3.8.1.** Download it from
-[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.8.1):
+**This README describes 3.9.0.** Download it from
+[its release page](https://github.com/denyzhirkov/moleculo/releases/tag/v3.9.0):
 the archive for your platform and `SHA256SUMS`, into one folder.
 
 ⚠ **Keep 1.1.0 away from a 2.0 index.** 1.1.0 reads index format 3 and has no
@@ -93,7 +93,7 @@ sha256sum -c --ignore-missing SHA256SUMS            # Linux, GNU coreutils
 ```
 
 ```
-./moleculo-3.8.1-aarch64-apple-darwin.tar.gz: OK
+./moleculo-3.9.0-aarch64-apple-darwin.tar.gz: OK
 ```
 
 ⚠ Without `--ignore-missing`, each archive you did not download is reported
@@ -108,8 +108,8 @@ grep aarch64-unknown-linux-musl SHA256SUMS | sha256sum -c
 Then unpack it and put the binary on your `PATH`:
 
 ```sh
-tar xzf moleculo-3.8.1-<platform>.tar.gz
-cd moleculo-3.8.1-<platform>
+tar xzf moleculo-3.9.0-<platform>.tar.gz
+cd moleculo-3.9.0-<platform>
 ./moleculo --version
 ```
 
@@ -896,9 +896,9 @@ what you would download.
 ```dockerfile
 # The published release binary, checked against the checksums pinned below.
 FROM alpine:3.20 AS fetch
-ARG VERSION=3.8.1
-ARG SHA256_AMD64=b32a74af3f7ac779c76ba33706a299c250c12631b7e7559a963431e6569cb66f
-ARG SHA256_ARM64=e3e593eaf167dbd1c3d00e2f707ffe8b21be64ad50ee14ce24cd1e4c563dcb1d
+ARG VERSION=3.9.0
+ARG SHA256_AMD64=56f2060309ebfcd864b10bc08a4cc30d6033977efe596cf2cb6bb33cadb41307
+ARG SHA256_ARM64=6981162b84ca6b7e788e5f89fdc7f1ed653d17903341884ea793551a3984afc3
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) TARGET=x86_64-unknown-linux-musl  SUM=$SHA256_AMD64 ;; \
@@ -933,10 +933,10 @@ the legacy builder leaves it empty, so the build stops at `no moleculo build
 for` without saying why.
 
 ```sh
-docker build -t moleculo:3.8.1 .
+docker build -t moleculo:3.9.0 .
 docker run --rm -p 127.0.0.1:8080:8080 \
   -v /srv/indexes:/databases:ro \
-  moleculo:3.8.1
+  moleculo:3.9.0
 ```
 
 It builds for the machine you build on; `--platform linux/amd64` or
@@ -945,8 +945,8 @@ another version, change `VERSION` and both sums together, from that release's
 `SHA256SUMS`: a sum left behind fails the build at `sha256sum -c`, which is the
 point of pinning it.
 
-Run as written, on an arm64 Mac with Docker Desktop, for 3.8.1: the build
-printed `moleculo-3.8.1-aarch64-unknown-linux-musl.tar.gz: OK`, and the
+Run as written, on an arm64 Mac with Docker Desktop, for 3.9.0: the build
+printed `moleculo-3.9.0-aarch64-unknown-linux-musl.tar.gz: OK`, and the
 `linux/amd64` build the same for the x86-64 archive. The arm64 image, a
 3 004-molecule index mounted and `--network none`, read *healthy* within
 8 seconds and `docker stop -t 40` ended it with exit code 0. Measured on
@@ -1376,7 +1376,7 @@ Exact molecular formula, hydrogens included, order-independent: `C9H8O4` and
 New in 0.6.0, and as far as we can tell nobody else does it: a structural search
 that finds **nothing** comes back with an `explain` object instead of a bare
 zero. ⚠ From 2.23.1 only once the search has finished: a response with
-`hasMore: true` and a count of zero is *zero so far*, and carries no `explain`. A substructure search for `[Pu]` on a 3 004-molecule collection:
+`hasMore: true` and a count of zero is *zero so far*, and carries no `explain`. ⚠ And only when there is something to name: a fragment the collection lacks, a lock, a bound configuration, or an index too coarse to tell. When every fragment exists and nothing was locked, the zero comes back bare, without the tautomer count. A substructure search for `[Pu]` on a 3 004-molecule collection:
 
 ```json
 "explain": {
@@ -1424,7 +1424,8 @@ widens its negation.
 collection.** "This query has four forms" is arithmetic on the string you sent;
 "another of its forms is in here" would be a statement about the molecules, and
 this does not make it. The enumeration runs the reference's own 37 transforms
-and agrees with it on **94.5%** of a ChEMBL sample, compared set against set.
+and gives the same set of forms on **814 of 824** molecules of a ChEMBL sample
+(2026-12-24).
 
 It costs about 20 ms on an answer that already found nothing, and
 `--no-tautomer-report` (or `MOLECULO_NO_TAUTOMER_REPORT=1`) switches it off
@@ -1994,7 +1995,7 @@ longer liveness timeout:
 ```yaml
 containers:
   - name: moleculo
-    image: moleculo:3.8.1         # built from the Dockerfile above, in your registry
+    image: moleculo:3.9.0         # built from the Dockerfile above, in your registry
     ports: [{ containerPort: 8080 }]
     startupProbe:
       httpGet: { path: /healthz, port: 8080 }
@@ -2594,10 +2595,14 @@ Everything else on the list does something this does not.
   neighbouring atom (2.3.0's note said *when written first*, which was the
   wrong way round). From 2.5.0 chirality written inside `$()` is enforced:
   `[$(Q)]` finds what `Q` finds.
-- **The tautomer count on an empty answer depends on how the query is
-  written.** `Oc1ncccc1` reports 2 forms and `Oc1ccccn1` 3; two plain
-  spellings of 3 110 molecules differ on 286. From 2.3.0 a query written with
-  hydrogen atoms reports as its plain spelling does, no better.
+- **The tautomer count on an empty answer no longer depends on how the query
+  is written** (3.9.0; before it `Oc1ncccc1` reported 2 forms and `Oc1ccccn1`
+  3), and it is `RDKit`'s count on 819 of 824 ChEMBL molecules;
+  most of the rest are pyrroles, where ours lists more, and forms that differ in
+  double-bond marks. A cage whose aromaticity itself depends on the
+  spelling — fullerenes; 14 of the 884 costliest ChEMBL molecules, and none of
+  3 800 drawn at random — is reported as a floor, `"tautomerFormsComplete":
+  false`.
 - **`fmt=sdf` can state less stereochemistry than it could, and on a fused
   macrocycle it may state a wrong isomer.** Measured against `RDKit` over five
   populations anyone can rebuild — world-drugs, real-space, mcule, and ChEMBL

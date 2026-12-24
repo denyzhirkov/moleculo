@@ -1,5 +1,38 @@
 # Changelog
 
+## 3.9.0 — 2026-12-24
+
+- **The tautomer count on an empty answer is the molecule's, not the
+  spelling's.** An aromatic ring can be drawn with its double bonds in more
+  than one place, a tautomer transform matches the drawing it is given, and the
+  spelling used to choose the drawing: `Oc1ncccc1` reported 2 forms and
+  `Oc1ccccn1`, the same molecule, 3. The query is now read back from its
+  canonical string, and every form's double bonds are placed by the rule
+  `RDKit` uses, so every spelling reports the same count, and the same floor
+  where a bound stops it.
+- **`tautomerFormsComplete` is `false` where the count could still be the
+  spelling's**: a molecule that does not read back from its canonical string as
+  itself. Of the molecules measured these are all fullerenes.
+- **An alkyl group beside a ring nitrogen has its second form**: one of the 37
+  transforms never applied, so 2-ethylpyridine reported 1 form where `RDKit`
+  finds 2.
+- **Some counts go down.** Of 6 000 ChEMBL molecules, 4 000 drawn at random and
+  2 000 with an alkyl group beside a ring nitrogen, 48 whole counts are lower
+  than in 3.8.1, and each of the 48 is now exactly `RDKit`'s list. Where the
+  count is a floor it can be lower too: by a form or two on 5 of the 6 000, and
+  by 8 at most on 379 of the 884 molecules costliest to enumerate.
+
+### Answers moved
+
+`tautomerForms`, and nothing else: no search result, no identity key, no
+rebuild.
+
+- Four spellings each of 1 500 ChEMBL molecules and 2 300 from three other
+  collections: 207 and 181 gave different forms by spelling, now 0 and 0.
+- Against `RDKit` 2026.03.5, set against set, bounds not reached: 785 of 824
+  ChEMBL molecules agreed and 819 do; 2 126 of 2 217 and 2 200 of 2 215 on the
+  others.
+
 ## 3.8.1 — 2026-12-22
 
 The command line only; no search answers differently, and nothing needs
